@@ -158,19 +158,15 @@ export const useNavUiStore = defineStore("navUi", () => {
   }
 
   /**
-   * Keep group expansion prefs only for the active election. When the user
-   * switches elections, ignore stored multi-group state and open only the
-   * stage the new election is currently in. Same-election reloads restore
-   * the previous expansion prefs.
+   * Open only the stage the election is in. The radios change that stage.
+   * Accordion headers only show or hide page links, and a later sync or stage
+   * change collapses every group except the current one.
    */
   function syncExpansionForElection(
     electionGuid: string,
     currentStage: ElectionStage | string,
   ) {
     if (!electionGuid) {
-      return;
-    }
-    if (expansionElectionGuid.value === electionGuid) {
       return;
     }
 

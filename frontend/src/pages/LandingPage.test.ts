@@ -17,6 +17,10 @@ describe("LandingPage", () => {
     expect(status.text()).toBe("Status & Feedback Document V4 (English only)");
     expect(wrapper.findAll("a.secondary-link").length).toBeGreaterThan(1);
 
+    const voter = wrapper.get("el-button.is-voter");
+    expect(voter.text()).toContain("Login to Vote");
+    expect(voter.attributes("style") ?? "").not.toMatch(/E2725B/i);
+
     wrapper.unmount();
   });
 });

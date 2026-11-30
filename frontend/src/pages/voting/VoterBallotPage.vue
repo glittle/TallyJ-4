@@ -520,7 +520,9 @@ function backToElections() {
             </div>
             <div class="header-right">
               <div class="header-tags">
-                <ElTag type="success">{{ $t("voting.ballot.openNow") }}</ElTag>
+                <ElTag type="success" class="open-now-tag">{{
+                  $t("voting.ballot.openNow")
+                }}</ElTag>
                 <ElTag v-if="isEditing" type="warning">
                   {{ $t("voting.ballot.editing") }}
                 </ElTag>
@@ -820,6 +822,19 @@ function backToElections() {
             flex-wrap: wrap;
             justify-content: flex-end;
             gap: 8px;
+
+            .open-now-tag {
+              --el-tag-bg-color: var(--color-success-50);
+              --el-tag-border-color: var(--color-success-700);
+              --el-tag-text-color: var(--color-success-700);
+              background-color: var(--color-success-50);
+              border-color: var(--color-success-700);
+              color: var(--color-success-700);
+
+              .el-tag__content {
+                color: var(--color-success-700);
+              }
+            }
           }
 
           .header-status-alert {

@@ -184,7 +184,7 @@ async function handleLogout() {
                 </div>
                 <div v-else-if="election.isOpen" class="status-open">
                   <div class="open-badge">
-                    <ElTag type="success" size="large">
+                    <ElTag type="success" size="large" class="open-now-tag">
                       {{ $t("voting.elections.status.openNow") }}
                     </ElTag>
                   </div>
@@ -294,6 +294,29 @@ async function handleLogout() {
 
     .welcome-alert {
       margin-bottom: 20px;
+      --el-alert-bg-color: var(--color-primary-50);
+      --el-alert-text-color: var(--color-primary-700);
+      background-color: var(--color-primary-50);
+      border-color: var(--color-primary-700);
+
+      .el-alert__title,
+      .el-alert__description,
+      .el-alert__content {
+        color: var(--color-primary-700);
+      }
+    }
+
+    .open-now-tag {
+      --el-tag-bg-color: var(--color-success-50);
+      --el-tag-border-color: var(--color-success-700);
+      --el-tag-text-color: var(--color-success-700);
+      background-color: var(--color-success-50);
+      border-color: var(--color-success-700);
+      color: var(--color-success-700);
+
+      .el-tag__content {
+        color: var(--color-success-700);
+      }
     }
 
     .loading-state {

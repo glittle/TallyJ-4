@@ -32,8 +32,15 @@ vi.mock("vue-router", () => ({
 
 const mockSyncExpansionForElection = vi.fn();
 
-vi.mock("@/stores/navUiStore", () => {
-  const expansion: Record<string, boolean> = {};
+vi.mock("@/stores/navUiStore", async () => {
+  const { reactive } = await import("vue");
+  const expansion = reactive<Record<string, boolean>>({});
+  const stages = [
+    "SettingUp",
+    "GatheringBallots",
+    "ProcessingBallots",
+    "Finalized",
+  ];
   return {
     useNavUiStore: () => ({
       sidebarGroupExpansion: expansion,
@@ -43,7 +50,15 @@ vi.mock("@/stores/navUiStore", () => {
       toggleGroup: vi.fn((stage: string) => {
         expansion[stage] = !expansion[stage];
       }),
-      syncExpansionForElection: mockSyncExpansionForElection,
+      syncExpansionForElection: (guid: string, stage: string) => {
+        mockSyncExpansionForElection(guid, stage);
+        for (const key of Object.keys(expansion)) {
+          delete expansion[key];
+        }
+        for (const name of stages) {
+          expansion[name] = name === stage;
+        }
+      },
     }),
   };
 });
@@ -424,6 +439,48 @@ describe("StageGroupedSidebarMenu", () => {
         expect(mockRouterPush).not.toHaveBeenCalled();
         expect(wrapper.emitted("close-mobile-sidebar")).toBeFalsy();
       }
+    });
+
+    it("opens only the current stage, and an accordion click does not switch stage", async () => {
+      const wrapper = mountMenu({
+        isGuestTeller: false,
+        currentStage: "SettingUp",
+        electionGuid: "test-id",
+      });
+      expect(
+        wrapper
+          .findAll(".stage-group")[0]!
+          .find(".stage-group__pages")
+          .exists(),
+      ).toBe(true);
+      expect(
+        wrapper
+          .findAll(".stage-group")[1]!
+          .find(".stage-group__pages")
+          .exists(),
+      ).toBe(false);
+
+      await wrapper
+        .findAll(".stage-group")[1]!
+        .find(".stage-group__header")
+        .trigger("click");
+
+      expect(
+        wrapper
+          .findAll(".stage-group")[1]!
+          .find(".stage-group__pages")
+          .exists(),
+      ).toBe(true);
+      expect(wrapper.findAll(".stage-group")[1]!.classes()).not.toContain(
+        "is-active-stage",
+      );
+      expect(mockRouterPush).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ currentStage: "ProcessingBallots" });
+      const after = wrapper.findAll(".stage-group");
+      expect(after[1]!.find(".stage-group__pages").exists()).toBe(false);
+      expect(after[2]!.find(".stage-group__pages").exists()).toBe(true);
+      expect(after[2]!.classes()).toContain("is-active-stage");
     });
 
     it("uses links instead of menuitems", () => {

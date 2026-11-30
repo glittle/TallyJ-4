@@ -466,7 +466,7 @@ onMounted(async () => {
     </div>
 
     <div v-else class="inline-ballot-entry__content ballot-entry-layout">
-      <div>
+      <div class="ballot-entry-layout__search">
         <BallotPersonSearchPanel
           ref="searchPanelRef"
           :can-add-votes="canAddVotes"
@@ -546,6 +546,7 @@ onMounted(async () => {
       </div>
 
       <BallotVotesPanel
+        class="ballot-entry-layout__votes"
         :votes="votes"
         :ballot-code="formatBallotDisplayCode(t, ballot)"
         :can-reorder-votes="canReorderVotes"
@@ -609,6 +610,14 @@ onMounted(async () => {
 
     @media (max-width: 768px) {
       flex-direction: column;
+
+      .ballot-entry-layout__votes {
+        order: 1;
+      }
+
+      .ballot-entry-layout__search {
+        order: 2;
+      }
     }
   }
 

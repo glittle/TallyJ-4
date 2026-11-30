@@ -80,9 +80,7 @@ watch(
 watch(
   () => props.currentStage,
   (newStage) => {
-    if (navUiStore.sidebarGroupExpansion[newStage] === undefined) {
-      navUiStore.setGroupExpanded(newStage, true);
-    }
+    navUiStore.syncExpansionForElection(props.electionGuid, newStage);
   },
 );
 

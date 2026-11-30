@@ -35,7 +35,7 @@ const meta = computed(() => STAGE_META[props.stage]);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: var(--color-gray-500);
+    color: var(--color-sidebar-muted);
     margin-bottom: 8px;
   }
 }

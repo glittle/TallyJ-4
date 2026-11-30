@@ -1233,4 +1233,20 @@ describe("InlineBallotEntry", () => {
     );
     expect(wrapper.find(".add-name-action").exists()).toBe(true);
   });
+
+  it("puts the names already entered before the search on a phone", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { dirname, resolve } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const source = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../InlineBallotEntry.vue",
+      ),
+      "utf8",
+    );
+    const narrow = source.slice(source.indexOf("@media (max-width: 768px)"));
+    expect(narrow).toMatch(/ballot-entry-layout__votes[\s\S]*order:\s*1/);
+    expect(narrow).toMatch(/ballot-entry-layout__search[\s\S]*order:\s*2/);
+  });
 });

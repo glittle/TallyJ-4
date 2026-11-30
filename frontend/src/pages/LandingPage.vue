@@ -188,7 +188,10 @@ onUnmounted(() => {
         </template>
         <p>{{ t(opt.description) }}</p>
         <div class="card-footer">
-          <el-button :color="opt.color">
+          <el-button
+            :class="{ 'is-voter': opt.type === 'voter' }"
+            :color="opt.type === 'voter' ? undefined : opt.color"
+          >
             {{ t(opt.buttonText) }}
           </el-button>
         </div>
@@ -375,7 +378,7 @@ onUnmounted(() => {
   .option-card:focus {
     transform: scale(1.02);
     box-shadow: 0 15px 45px rgba(0, 0, 0, 0.08);
-    .el-button {
+    .el-button:not(.is-voter) {
       background-color: var(--el-button-hover-bg-color) !important;
       box-shadow: 0 6px 16px -2px rgba(226, 114, 91, 0.5);
     }
@@ -426,6 +429,28 @@ onUnmounted(() => {
 
     /* Add depth using the background variable for a tinted shadow */
     box-shadow: 0 4px 12px -2px rgba(226, 114, 91, 0.4);
+
+    &.is-voter {
+      color: var(--color-landing-voter-text) !important;
+      background-color: var(--color-landing-voter-fill) !important;
+      background-image: none !important;
+      border-color: var(--color-landing-voter-text) !important;
+      box-shadow: none;
+    }
+  }
+
+  .option-card:hover .el-button.is-voter,
+  .option-card:focus .el-button.is-voter {
+    color: var(--color-landing-voter-text) !important;
+    background-color: var(--color-landing-voter-fill-hover) !important;
+    background-image: none !important;
+  }
+
+  html.dark & .el-button.is-voter {
+    color: var(--color-landing-voter-text) !important;
+    background-color: var(--color-landing-voter-fill) !important;
+    background-image: none !important;
+    border-color: var(--color-landing-voter-text) !important;
   }
 
   // Marketing Benefits Section

@@ -141,3 +141,16 @@ Audit Logs empty-value dashes (`.text-muted`) use the same `--el-text-color-seco
 **Rejected alternative:** a `:root.dark` hex for the badge and the dashes. The shared fill and secondary-text tokens already flip.
 
 **Still deferred:** designer’s-eye pass; Facebook/Kakao brand hex (white-on-Facebook and brown-on-Kakao stay brand colors); Element Plus official `dark/css-vars.css`; #192 / #182 / #168 / #336 product work. QR pads stay `--color-qr-pad`.
+
+## November contrast leftovers
+
+**Status:** active  
+**Evidence:** confirmed
+
+The sidebar version line and the 11px "Election mode" label use `--color-sidebar-muted`: gray-600 on the light sidebar, and the sidebar text colour in dark. gray-500 on those fills was under 4.5:1.
+
+Dark Processing ballots keeps white type. The fill is `#9a4528` (white on the previous `#c2643c` was about 4.1:1). Light stays `#8a3a1f`.
+
+The landing voter button is navy `#1c3a6a` on `#e7eef8` (hover `#d4dff0`), in both themes. The voter "Open now" tag is success-700 on success-50. The voter welcome alert is primary-700 on primary-50.
+
+**Rejected alternative:** a darker coral voter button with white text. Navy on a light tint was the choice, and it clears 4.5:1 without pushing the coral darker.
