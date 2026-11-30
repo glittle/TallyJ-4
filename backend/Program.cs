@@ -255,7 +255,7 @@ Log.Logger = loggerConfiguration
     )
     .CreateLogger();
 
-await ProgramAppPipeline.ConfigureApp(app, builder.Configuration, isDevelopment, isTesting, siteType, skipDatabase);
+await ProgramAppPipeline.ConfigureApp(app, builder.Configuration, isDevelopment, isTesting, skipDatabase);
 
 // `dotnet run -- --exit-after-start` writes the OpenAPI spec (Development) then stops
 // without opening a SQL connection or listening.

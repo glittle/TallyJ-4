@@ -95,6 +95,7 @@ public static class ProgramServiceRegistration
         bool isTesting,
         bool skipDatabase = false)
     {
+        services.AddSingleton<StartupReadiness>();
         services.AddSingleton<UnmatchedRequestTracker>();
         services.AddHostedService<UnmatchedRequestSummaryService>();
 
@@ -108,6 +109,8 @@ public static class ProgramServiceRegistration
             return;
         }
 
+        // Migrate/seed after listen. See DatabaseStartupService.
+        services.AddHostedService<DatabaseStartupService>();
         services.AddHostedService<RefreshTokenCleanupService>();
         services.AddHostedService<RejectedOwnerCleanupService>();
         services.AddSingleton<VoteCountBroadcastService>();

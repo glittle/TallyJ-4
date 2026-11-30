@@ -84,7 +84,7 @@ cd publish/backend
 dotnet Backend.dll
 ```
 
-Wait for it to start (it will apply migrations on startup), then stop it (Ctrl+C).
+The process listens before migrations finish. Wait until `GET /api/Public/health` returns 200 (`data.status` is `healthy`), then stop it (Ctrl+C). A 503 with `data.status` `starting` means migrate/seed is still running.
 
 ### 6. Host the Application
 
@@ -92,6 +92,7 @@ Wait for it to start (it will apply migrations on startup), then stop it (Ctrl+C
 1. Copy `publish/backend/` to your IIS wwwroot folder
 2. Create an application pool with .NET CLR Version: No Managed Code (.NET Core)
 3. Configure the site to point to the folder
+4. Before the first deploy that includes the warmup entry in `web.config`, install the IIS Application Initialization feature, set the pool Start Mode to AlwaysRunning, set Idle Time-out to 0, and set the site Preload Enabled to True. Steps are in `docs/DEPLOYMENT.md` (Cold start). Without the feature, IIS can reject the site with 500.19.
 
 **Linux with nginx:**
 1. Copy `publish/backend/` to `/var/www/tallyj4/`
