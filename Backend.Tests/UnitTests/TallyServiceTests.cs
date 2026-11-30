@@ -1857,6 +1857,40 @@ public class TallyServiceTests : ServiceTestBase
         Assert.DoesNotContain(areas, a => a.DemographicValue == "NoArea");
     }
 
+    [Fact]
+    public async Task GetDetailedStatistics_AreaTurnout_PaperAndProcessedOnline_CountsOnce()
+    {
+        var election = await CreateTestElectionAsync();
+        var both = new Person
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = Guid.NewGuid(),
+            LastName = "Both",
+            Area = "North",
+            CanVote = true,
+            VotingMethod = "P",
+            HasOnlineBallot = true,
+            RowVersion = new byte[8]
+        };
+        Context.People.Add(both);
+        Context.OnlineVotingInfos.Add(new OnlineVotingInfo
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = both.PersonGuid,
+            Status = OnlineBallotStatus.Processed
+        });
+        await Context.SaveChangesAsync();
+
+        var stats = await _service.GetDetailedStatisticsAsync(election.ElectionGuid);
+        var north = Assert.Single(
+            stats.TurnoutAnalysis.DemographicBreakdown,
+            d => d.DemographicCategory == "Area" && d.DemographicValue == "North");
+
+        Assert.Equal(1, north.TotalVoters);
+        Assert.Equal(1, north.Voted);
+        Assert.Equal(100m, north.TurnoutPercentage);
+    }
+
     private async Task<List<Person>> CreateTestPeopleAsync(Guid electionGuid, int count)
     {
         var people = new List<Person>();
