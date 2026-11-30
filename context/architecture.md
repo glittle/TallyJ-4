@@ -55,7 +55,7 @@ A push can start both pipelines (shared `version.json` trigger, or both trees in
 
 Every `UseSqlServer` registration calls `EnableRetryOnFailure` and `UseQuerySplittingBehavior(SingleQuery)`. Single query is what the app already did when the mode was unset. `SuperAdminService` is the query that calls `AsSplitQuery()`; that call still overrides the default. Setting the mode explicitly keeps that behavior and stops the EF warning that fires when the mode is unset.
 
-Startup migrate and seed run inside `Database.CreateExecutionStrategy().ExecuteAsync`. The SQL Server strategy rejects a user transaction started outside that delegate, so each `BeginTransactionAsync` path runs inside the strategy as well. SQLite tests use a non-retrying strategy; the wrapper does not add retries there.
+Startup migrate and seed run inside `Database.CreateExecutionStrategy().ExecuteAsync`. The SQL Server strategy rejects a user transaction started outside that delegate, so each `BeginTransactionAsync` path runs inside the strategy as well. SQLite tests use a non-retrying strategy; the wrapper does not add retries there. That startup work runs in `DatabaseStartupService` after the process is listening. See the cold-start section below.
 
 **Rejected alternative:** `QuerySplittingBehavior.SplitQuery` as the default. The rest of the queries were written as one round trip. Changing them was not required to silence the warning.
 
@@ -90,6 +90,29 @@ The rewrite (`frontend/scripts/set-og-origin.mjs`) changes `og:url`, `og:image`,
 **Rejected alternative:** bake the UAT origin into source. Production shares would point crawlers at UAT.
 
 **Rejected alternative:** replace every occurrence of the production origin string. That rewrites comments and lookalike hosts, and the presence check is a URL substring test.
+
+## Cold start listens before SQL
+
+**Status:** active  
+**Evidence:** confirmed  
+**Source:** issue #452 (empty HTTP 500 on `/api/auth/sign-in-capabilities` for about 1–2 minutes after each UAT deploy, while `/` and static assets could still be 200)  
+**Revisit when:** UAT leaves App Service, startup migrate moves out of the process, or a deployment slot takes traffic only after swap
+
+The process accepts connections before SQL migrate/seed and before the startup webhook. `DatabaseStartupService` does that work after listen, then marks `StartupReadiness`. Until then, routes that need the database return 503 with `Retry-After: 5`. `GET /api/auth/sign-in-capabilities` and static files / the SPA shell do not wait. `GET /api/Public/health` is 503 with `data.startedAt` while SQL startup is running and 200 when it has finished. `waitSeconds` (capped at 180) holds that probe open only when the caller is loopback; IIS warmup uses it. A public caller is answered immediately. The health path is excluded from HTTPS redirection so a probe that arrives as HTTP is not a redirect. The startup webhook is sent only after ready, with a 5-second cap. `HttpClient`'s default timeout is 100 seconds, and that call used to run before `RunAsync`.
+
+A failed migration leaves the process up and not ready (health stays 503). An exception that escapes `BackgroundService.ExecuteAsync` stops the host, which brings back the empty platform 500, so the failure is logged and swallowed.
+
+The UAT deploy records `startedAt` before zip deploy and, after upload, waits until capabilities is 200 and health is 200 with a different `startedAt` (5 minutes). That keeps the pipeline from going green while the new process is still starting. Zip deploy is already live, so the wait does not hold user traffic. The pipeline does not write Always On or the health-check path.
+
+**Reason:** the empty 500 was the platform, not the app's exception handler (that writes a problem+json body). The process was not listening yet. Sign-in capabilities does not need SQL, so the login page can load as soon as Kestrel is up. Keeping database routes at 503 avoids serving a half-migrated schema. Always On and the IIS idle timeout are what stop the idle unload; they are host settings and are not sent by the deploy task.
+
+**Rejected alternative:** keep migrate, seed, and the webhook on the path before listen. That is the 1–2 minute empty 500.
+
+**Rejected alternative:** send Always On or the health-check path from the Azure deploy task. A deploy that writes app settings can clear the startup command. Glen sets Always On and health check path `/api/Public/health` on `tallyj4-uat` in the portal. IIS Start Mode AlwaysRunning, idle timeout 0, and Preload Enabled are IIS Manager settings; `web.config` only names the warmup URL.
+
+**Rejected alternative:** add a deployment slot and swap after warmup. That would hide the post-deploy window from users. UAT has no slot, and this change does not create one.
+
+**Rejected alternative:** publish ReadyToRun from the Windows build agent. That image would be Windows, and UAT runs Linux.
 
 ### Practical layout (where to look)
 

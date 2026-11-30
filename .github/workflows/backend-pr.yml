@@ -21,6 +21,7 @@ on:
     paths:
       - "backend/**"
       - "Backend.Tests/**"
+      - "scripts/deployment/**"
       - "repo.sln"
       - "global.json"
       - "Directory.*"
@@ -72,6 +73,12 @@ jobs:
 
       - name: Test
         run: dotnet test Backend.Tests/Backend.Tests.csproj --configuration Release --no-build --results-directory TestResults --logger "trx;LogFileName=backend-tests.trx" --logger "console;verbosity=normal"
+
+      - name: Deployment script self-test
+        if: runner.os == 'Linux'
+        run: |
+          python3 scripts/deployment/select-sibling-run.py --self-test
+          python3 scripts/deployment/wait-for-warmup.py --self-test
 
       - name: Upload test results
         if: failure()

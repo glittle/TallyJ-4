@@ -1,4 +1,7 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Backend.Services;
 
 namespace Backend.Tests.IntegrationTests;
@@ -64,6 +67,18 @@ public class ProgramStartupTests : IntegrationTestBase
         // Act & Assert: Verify SignalR services are registered
         Assert.NotNull(services.GetService<ISignalRNotificationService>());
         Assert.NotNull(services.GetService<IVoterCodeDeliveryChannelService>());
+    }
+
+    [Fact]
+    public async Task Health_ReportsProcessStart_WhenDatabaseStartupIsNotRequired()
+    {
+        var response = await Client.GetAsync("/api/Public/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(json.GetProperty("success").GetBoolean());
+        Assert.Equal("healthy", json.GetProperty("data").GetProperty("status").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(json.GetProperty("data").GetProperty("startedAt").GetString()));
     }
 
     [Fact]

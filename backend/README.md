@@ -81,7 +81,7 @@ The checked-in development settings currently assume:
 - frontend base URL at `https://localhost:8095`
 - localization resources loaded from `../frontend/src/locales`
 
-That means a fresh local database is seeded automatically when the backend starts in the Development environment.
+That means a fresh local database is seeded automatically when the backend starts in the Development environment. The process listens before that finishes. `GET /api/Public/health` is 503 until migrate/seed is done, then 200. Sign-in capabilities answers 200 as soon as the process is listening.
 
 ## Seeded accounts
 

@@ -79,7 +79,11 @@ public class RemoteLogService : IRemoteLogService
     /// <param name="userName">The username of the authenticated user.</param>
     /// <param name="electionName">Election name</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public async Task SendLogAsync(string message, string? userName = null, string? electionName = null)
+    public async Task SendLogAsync(
+        string message,
+        string? userName = null,
+        string? electionName = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(_webhookUrl))
         {
@@ -100,7 +104,7 @@ public class RemoteLogService : IRemoteLogService
             var json = JsonSerializer.Serialize(payload);
             var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
-            var response = await client.PostAsync(_webhookUrl, content);
+            var response = await client.PostAsync(_webhookUrl, content, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Failed to send log to remote endpoint. Status: {StatusCode}", response.StatusCode);

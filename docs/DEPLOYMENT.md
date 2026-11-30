@@ -155,6 +155,72 @@ If that run has already failed or been canceled, the wait times out, the succeed
 
 The frontend build rewrites Open Graph URLs in `dist/index.html` to `https://uat.v4.tallyj.com` before it zips `dist`. Do not reuse that zip for production.
 
+Before zip deploy, the job records `data.startedAt` from `GET /api/Public/health`. After the zip is uploaded it polls until `GET /api/auth/sign-in-capabilities` is 200 and health is 200 with a **different** `startedAt` (5 minutes, every 5 seconds). `scripts/deployment/wait-for-warmup.py` does that. The deploy is not marked done while the new process is still starting. Zip deploy is already live, so this wait does not hold user traffic. The job does not send app settings, Always On, or a health-check path.
+
+## Cold start after idle or deploy
+
+On a cold start the process used to finish SQL migrate/seed and the startup webhook **before** it listened. Migrate waits on SQL (a paused or distant server can take a long time). The webhook uses `HttpClient`, whose default timeout is 100 seconds, and it was awaited on that same path. Until Kestrel listened, Azure App Service answered `/api/auth/sign-in-capabilities` with an empty HTTP 500. `/` and hashed assets could still look like 200 when the browser already had them. The same window happens when an IIS app pool starts after its idle timeout. Issue #452 saw that 500 for about 1–2 minutes after each UAT deploy.
+
+The process now listens first. `DatabaseStartupService` migrates and seeds after that, then marks the process ready, then sends the startup webhook with a 5-second cap.
+
+| Request while SQL startup is still running | Response |
+| --- | --- |
+| `GET /api/auth/sign-in-capabilities` | 200. The login page can load. |
+| `GET /api/Public/health` | 503 with `data.status` `starting` and `data.startedAt`, or 200 with `data.status` `healthy` once migrate/seed has finished. |
+| Other `/api` and `/hubs` routes | 503, `Retry-After: 5`, body `Service is starting`. |
+| Static files, `/`, and the SPA shell | Served. They do not need SQL. |
+
+`GET /api/Public/health?waitSeconds=120` holds the call until ready, or until 120 seconds (the cap is 180), and only when the TCP peer is loopback. IIS warmup is that local call. A public caller, including App Service health check, is answered immediately so the query cannot pin a connection.
+
+Health is excluded from HTTPS redirection so a probe that arrives as HTTP behind TLS termination is not turned into a redirect.
+
+A failed migration does not stop the process. Health stays 503, database routes stay 503, and the deploy wait fails. The critical log line is `Database startup failed`.
+
+### What Glen applies on the UAT App Service
+
+These are portal settings on Linux web app `tallyj4-uat` (resource group `TallyJ3`). This repo does not set them. The deploy task must not write app settings: that can clear the startup command `dotnet Backend.dll`.
+
+1. **Always On = On.** Configuration → General settings → Always On → On → Save. B1 supports Always On. This stops the worker unloading after about 20 minutes of idle, which is the idle half of the cold start. Health check pings are not a substitute.
+2. **Health check path** `/api/Public/health` (no query string). Monitoring → Health check → Enable → Path `/api/Public/health` → Save. 200 means migrate/seed finished. 503 means the process is up and SQL startup is still running. With one instance, App Service still sends user traffic to that instance while it is unhealthy. The path is what makes a stuck migration visible and what keeps the probe off the login API.
+3. Leave the startup command as `dotnet Backend.dll`. Do not add a deployment slot in this change. A slot with swap warmup would hide the post-deploy window from users. UAT does not have one, and this deploy does not create one.
+
+### What Glen applies on IIS
+
+`backend/web.config` (copied with the publish) requests `GET /api/Public/health?waitSeconds=120` after the worker starts. The app honors `waitSeconds` only for a loopback caller, which is how IIS sends that request. IIS only sends it when the feature and the pool are set. Those settings are in IIS Manager, not in the file, and the deploy does not change them. Apply them on each self-hosted Windows site **before** deploying a build that contains this `web.config`.
+
+1. Server Manager → Add Roles and Features → Web Server (IIS) → Web Server → Application Development → **Application Initialization**. If this feature is missing, IIS can refuse the site with 500.19 naming `applicationInitialization`.
+2. The site's application pool → Advanced Settings → **Start Mode** = `AlwaysRunning`. **Idle Time-out (minutes)** = `0`. **.NET CLR Version** = `No Managed Code` (this is unchanged).
+3. The site (or application) → Advanced Settings → **Preload Enabled** = `True`.
+
+Linux self-host (nginx or Apache in front of `dotnet Backend.dll`) does not unload the process when it is idle. Leave the process running under systemd or the same supervisor you already use. No extra idle-timeout setting.
+
+### How to measure the cold start
+
+Run this immediately after a restart. On UAT: portal → `tallyj4-uat` → Overview → Restart, then from a machine that can reach the site:
+
+```bash
+python3 scripts/deployment/wait-for-warmup.py --measure
+```
+
+The script prints seconds until `sign-in-capabilities` is 200 and until health is 200, plus how many capabilities samples were not 200. Override the host with `WARMUP_BASE_URL` if you are not measuring `https://uat.v4.tallyj.com`. Default budget is 300 seconds (`WARMUP_TIMEOUT_SECONDS`).
+
+Before this change, capabilities stays an empty HTTP 500 for about 1–2 minutes and then becomes 200 at the same moment health does (the process was not listening). After it, capabilities should be 200 within a few seconds of the process accepting connections. Health stays 503 until migrate/seed finishes, then 200. `data.startedAt` changes on every process start. Compare that timestamp before and after the restart to be sure you measured the new process:
+
+```bash
+curl -sS https://uat.v4.tallyj.com/api/Public/health
+```
+
+A direct status check, without the script:
+
+```bash
+curl -sS -o /dev/null -w "capabilities %{http_code} %{time_total}s\n" \
+  https://uat.v4.tallyj.com/api/auth/sign-in-capabilities
+curl -sS -D - -o /dev/null -w "health %{http_code} %{time_total}s\n" \
+  https://uat.v4.tallyj.com/api/Public/health
+```
+
+Repeat the pair every few seconds from the restart. Count how long capabilities stays 500. That count is the user-visible cold start.
+
 ## Smoke tests after deployment
 
 ### Backend
@@ -172,7 +238,7 @@ The frontend build rewrites Open Graph URLs in `dist/index.html` to `https://uat
 
 ## Operational notes
 
-- The backend currently exposes Swagger, but no dedicated health-check route is documented in the active API host
+- `GET /api/Public/health` is the process health probe (200 when SQL startup has finished, 503 while it is still running). Swagger remains available in Development.
 - Development seeding should remain disabled in production
 - The frontend and backend share localization assets during development; production deployments should ensure the backend has access to the required locale files if server-side localization is used
 

@@ -52,20 +52,49 @@ public class PublicController(
     }
 
     /// <summary>
-    /// Health check endpoint to verify that the API is running and responsive.
+    /// Health check. 200 after migrate/seed, 503 while that work is still running.
+    /// <c>data.startedAt</c> is when this process started, so a deploy can tell the
+    /// new process from the one it replaced. <c>waitSeconds</c> (0–180) holds the
+    /// response open until ready, and only for a loopback caller (IIS warmup).
+    /// A public health check is answered immediately.
+    /// The probe is excluded from HTTPS redirection.
     /// </summary>
     [HttpGet("health")]
     [AllowAnonymous]
-    public ActionResult<ApiResponse<object>> HealthCheck()
+    public async Task<ActionResult<ApiResponse<object>>> HealthCheck(
+        [FromServices] StartupReadiness readiness,
+        CancellationToken cancellationToken)
     {
-        return Ok(ApiResponse<object>.SuccessResponse(
-            new
+        var waitSeconds = 0;
+        if (StartupReadiness.AllowWait(HttpContext.Connection.RemoteIpAddress) &&
+            int.TryParse(Request.Query["waitSeconds"], out var parsed))
+        {
+            waitSeconds = parsed;
+        }
+
+        var ready = await readiness.WaitUntilReadyAsync(
+            StartupReadiness.ClampWait(waitSeconds),
+            cancellationToken);
+        var payload = new
+        {
+            status = ready ? "healthy" : "starting",
+            timestamp = DateTime.UtcNow,
+            startedAt = readiness.StartedAt,
+            service = "TallyJ 4 API"
+        };
+
+        if (!ready)
+        {
+            Response.Headers.RetryAfter = "5";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new ApiResponse<object>
             {
-                status = "healthy",
-                timestamp = DateTime.UtcNow,
-                service = "TallyJ 4 API"
-            },
-            "Service is running"));
+                Success = false,
+                Message = "Service is starting",
+                Data = payload
+            });
+        }
+
+        return Ok(ApiResponse<object>.SuccessResponse(payload, "Service is running"));
     }
 
     /// <summary>
