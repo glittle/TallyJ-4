@@ -27,12 +27,14 @@ html.dark {
   --color-stage-setup-bg: #142a44;
   --color-stage-gather: #f59e0b;
   --color-stage-gather-bg: #3a2706;
-  --color-stage-process: #c2643c;
+  /* White on #c2643c is about 4.1:1. #9a4528 clears 4.5:1. */
+  --color-stage-process: #9a4528;
   --color-stage-process-bg: #3a1f12;
 
   /* Sidebar dark theme */
   --color-sidebar-bg: #0e2040;
   --color-sidebar-text: #a8bfe1;
+  --color-sidebar-muted: var(--color-sidebar-text);
   /* Light-on-chip pair with --color-sidebar-active; orange #f47920 is ~2.2:1 on #2563a8 */
   --color-sidebar-text-active: #eef2f9;
   --color-sidebar-border: #14284d;

@@ -105,6 +105,8 @@ Measured, not guessed:
 
 `--el-color-primary` stays `#2563a8` in both themes on purpose, so solid buttons do not shift. Do not "fix" dark links by changing that token. Name links already use `--color-text-link`.
 
+**Decided 29 November 2026:** the landing voter button is navy text on a light tint, not a darker coral. The other rows in this table (sidebar muted text, the dark Processing fill, the voter Open now tag, and the welcome alert) are part of the same contrast pass.
+
 ### Accessibility that repeats on every election page
 
 axe, desktop, both themes:
@@ -172,6 +174,8 @@ Method filters (In person 0, Mailed 0, Dropped off 0, Kiosk 3) are a second filt
 ### Ballot list and ballot entry
 
 The list is one of the better tables: code, location, and a status tag. The toolbar still repeats "teller at keyboard" and "second teller" that ballot entry shows again inside the ballot card. On the entry page those dropdowns appear twice — once in the card header, once in the Teller 1 / Teller 2 grid — and a warning tells the teller to use the first pair. One control, next to the warning.
+
+**Decided 29 November 2026:** the toolbar pair stays. The Teller 1 / Teller 2 grid is removed. On a phone, names already entered come before the search.
 
 Names already entered are green rows. That reads as "accepted", which matches the data. The search column on a phone is the whole viewport; the name list is the thing the teller is building and it is off-screen.
 
@@ -241,15 +245,15 @@ Each row is meant to be one PR. S is a component or a token. M is one screen's l
 | 3 | Election header: title on its own line; Online voting and Guest tellers wrap or move to a second bar. Fixes the collision on People, Front Desk, Ballot entry, and Presentation. | M | No |
 | 4 | Front Desk opens on Everyone for a fresh browser. A stored per-election filter still wins. Empty copy names the active filter when that filter matches nobody. | S | Decided 15 November: Everyone first. |
 | 5 | Dashboard columns and the phone toolbar: Status must not wrap mid-word; Create Election stays on screen; filters collapse under 768px. | M | No |
-| 6 | Contrast leftovers: sidebar version and "Election mode" off `gray-500`; darken dark `--color-stage-process` so white type clears 4.5:1; darken the landing voter button; fix the voter "Open now" tag and the pale welcome alert. | S | Landing voter colour: darker coral, or navy text on a tint? |
+| 6 | Contrast leftovers: sidebar version and "Election mode" off `gray-500`; darken dark `--color-stage-process` so white type clears 4.5:1; darken the landing voter button; fix the voter "Open now" tag and the pale welcome alert. | S | Decided 29 November 2026: navy text on a light tint, not a darker coral. |
 | 7 | Human labels on election details (`Processing ballots`, `Normal`, full type name) and real plurals on tally/results (`1 mismatch`, `2 ballots`). Widen or shorten the "Use calculated" placeholder. | S | No |
 | 8 | Presentation is full screen for a projector: hide the teller sidebar and header. Say the tally has not been run instead of `0 ballots`. Banner colour for `Final` / `In Progress` already shipped in #460 / #462. | M | Decided 15 November: projector, no teller menus. |
 | 9 | People actions: move "Delete all people" out of the send row into a separate danger menu. | S | No |
-| 10 | Ballot entry: one teller-at-keyboard control, not the toolbar pair plus the Teller 1 / Teller 2 grid. On a phone, show names already entered before the search. | S | Which teller control stays, the toolbar or the grid? |
+| 10 | Ballot entry: one teller-at-keyboard control, not the toolbar pair plus the Teller 1 / Teller 2 grid. On a phone, show names already entered before the search. | S | Decided 29 November 2026: keep the toolbar pair. Remove the grid. |
 | 11 | Tie page: hide Save when there is nothing to save, and say that ties appear after a tally. Reports: select a default report or make the list obviously clickable. | S | No |
 | 12 | Public flags: use the compact language selector under 600px so landing, sign-in, and the ballot are not led by two rows of flags. | S | No. The full flag box can stay on the desktop landing. |
 | 13 | Monitor online panel: explain the "1 online ballots" figure against the six zeros. Make Close now a danger button. Leave the 5-minute shortcuts, and do not edit the online-voting window (#453, #470). | S | Decided 15 November: the shortcuts stay in production. |
-| 14 | Sidebar: stage radios stay the switch; accordions show the current stage's pages, with other stages collapsed. | M | Confirm the radios are the stage change and the accordions are only navigation. |
+| 14 | Sidebar: stage radios stay the switch; accordions show the current stage's pages, with other stages collapsed. | M | Decided 29 November 2026: radios are the only stage switch. Accordions are navigation only. |
 | 15 | axe roles: menu parent for stage links, names on people checkboxes, account button name matches the email, voter search `aria-controls` only when the list exists. | M | No |
 | 16 | Dark empty illustration: the open-box graphic on Front Desk and Tie management stays white on navy. Recolour or use a token-coloured empty state. | S | No |
 | 17 | Officer sign-in link styles (forgot password vs register) and a few pixels so Login is not on the phone fold. Landing: one link style on the status document, and put that string in the English catalog. | S | No |
@@ -267,7 +271,7 @@ Suggested order, after the 15 November decisions and the slices already shipped:
 9. Monitor panel copy and Close now weight (slice 13), without touching the voting window.
 10. axe names and roles (slice 15).
 
-Still waiting on a product choice, so not in that order: landing voter colour (slice 6), which ballot-entry teller control stays (slice 10), and whether the stage radios are the only stage switch (slice 14).
+Decided 29 November 2026, and implemented together: landing voter colour is navy text on a light tint (slice 6), the ballot-entry toolbar pair is the teller control (slice 10), and the stage radios are the only stage switch (slice 14).
 
 ## Screenshot index
 

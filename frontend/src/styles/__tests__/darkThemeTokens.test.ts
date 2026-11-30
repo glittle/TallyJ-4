@@ -16,6 +16,12 @@ function tokenValue(source: string, name: string): string {
   return match[1].trim();
 }
 
+function resolveToken(source: string, name: string): string {
+  const value = tokenValue(source, name);
+  const ref = value.match(/^var\((--[^)]+)\)$/);
+  return ref?.[1] ? tokenValue(source, ref[1]) : value;
+}
+
 function hexChannelToLinear(channel: number): number {
   const c = channel / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -171,5 +177,52 @@ describe("dark theme tokens (dashboard/setup polish)", () => {
       "var(--color-gray-300)",
     );
     expect(dark).not.toMatch(/--el-empty-fill-color-0:\s*#fff/i);
+  });
+
+  it("clears 4.5:1 for the sidebar muted line, dark process fill, and voter button", () => {
+    const mutedLight = resolveToken(light, "--color-sidebar-muted");
+    const mutedDark = resolveToken(dark, "--color-sidebar-muted");
+    expect(
+      contrastRatio(mutedLight, tokenValue(light, "--color-sidebar-bg")),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(mutedDark, tokenValue(dark, "--color-sidebar-bg")),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio("#ffffff", tokenValue(dark, "--color-stage-process")),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio("#ffffff", tokenValue(light, "--color-stage-process")),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(
+        tokenValue(light, "--color-landing-voter-text"),
+        tokenValue(light, "--color-landing-voter-fill"),
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(
+        tokenValue(light, "--color-landing-voter-text"),
+        tokenValue(light, "--color-landing-voter-fill-hover"),
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(
+        tokenValue(light, "--color-success-700"),
+        tokenValue(light, "--color-success-50"),
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(
+        tokenValue(dark, "--color-success-700"),
+        tokenValue(dark, "--color-success-50"),
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(
+        tokenValue(light, "--color-primary-700"),
+        tokenValue(light, "--color-primary-50"),
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });

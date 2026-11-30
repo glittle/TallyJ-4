@@ -526,7 +526,6 @@ function handleLocationChange(locationGuid: string | null) {
         :ballot-guid="drawerBallotGuid"
         :manage-ballot-signal-r="false"
         :has-keyboard-teller="hasKeyboardTeller"
-        :highlight-teller1="tellerFlashing"
         @ballot-created="handleBallotCreatedFromEntry"
         @ballot-deleted="handleBallotDeletedFromEntry"
         @ballot-start-blocked="flashStartBlockField"

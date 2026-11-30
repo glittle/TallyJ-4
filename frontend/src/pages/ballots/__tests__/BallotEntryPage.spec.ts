@@ -34,8 +34,8 @@ vi.mock("@/components/ballots/BallotEntryPanel.vue", () => ({
 vi.mock("@/components/tellers/ActiveTellerSelector.vue", () => ({
   default: {
     name: "ActiveTellerSelector",
-    template: "<div></div>",
-    props: ["electionGuid"],
+    template: '<div class="active-teller-selector-stub"></div>',
+    props: ["electionGuid", "highlightTeller1"],
   },
 }));
 
@@ -69,6 +69,11 @@ describe("BallotEntryPage", () => {
     expect(panel.exists()).toBe(true);
     expect(panel.props("electionGuid")).toBe("test-election-guid");
     expect(panel.props("ballotGuid")).toBe("test-ballot-guid");
-    expect(panel.props("highlightTeller1")).toBe(false);
+    expect(wrapper.findAll(".active-teller-selector-stub")).toHaveLength(1);
+    expect(
+      wrapper
+        .find(".ballot-entry-panel-mock .active-teller-selector-stub")
+        .exists(),
+    ).toBe(false);
   });
 });

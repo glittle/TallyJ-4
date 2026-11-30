@@ -125,15 +125,17 @@ describe("navUiStore", () => {
       expect(store.expansionElectionGuid).toBe("election-a");
     });
 
-    it("preserves manual expansion while on the same election", () => {
+    it("collapses other stages when the same election syncs again", () => {
       store.syncExpansionForElection("election-a", "SettingUp");
       store.setGroupExpanded("GatheringBallots", true);
       store.setGroupExpanded("SettingUp", false);
 
       store.syncExpansionForElection("election-a", "SettingUp");
 
-      expect(store.sidebarGroupExpansion["SettingUp"]).toBe(false);
-      expect(store.sidebarGroupExpansion["GatheringBallots"]).toBe(true);
+      expect(store.sidebarGroupExpansion["SettingUp"]).toBe(true);
+      expect(store.sidebarGroupExpansion["GatheringBallots"]).toBe(false);
+      expect(store.sidebarGroupExpansion["ProcessingBallots"]).toBe(false);
+      expect(store.sidebarGroupExpansion["Finalized"]).toBe(false);
     });
 
     it("resets to only the new election stage when switching elections", () => {
@@ -163,7 +165,7 @@ describe("navUiStore", () => {
       expect(parsed["SettingUp"]).toBe(false);
     });
 
-    it("restores same-election expansion after reload without resetting", () => {
+    it("shows only the current stage after a same-election reload", () => {
       const prePopulated = makeMemoryAdapter();
       prePopulated.setItem(
         "navUi:sidebarGroupExpansion",
@@ -181,8 +183,10 @@ describe("navUiStore", () => {
       freshStore._setStorage(prePopulated);
       freshStore.syncExpansionForElection("election-a", "GatheringBallots");
 
-      expect(freshStore.sidebarGroupExpansion["SettingUp"]).toBe(true);
+      expect(freshStore.sidebarGroupExpansion["SettingUp"]).toBe(false);
       expect(freshStore.sidebarGroupExpansion["GatheringBallots"]).toBe(true);
+      expect(freshStore.sidebarGroupExpansion["ProcessingBallots"]).toBe(false);
+      expect(freshStore.sidebarGroupExpansion["Finalized"]).toBe(false);
     });
 
     it("resets when reloading into a different election than stored", () => {

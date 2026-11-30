@@ -56,7 +56,6 @@ function onBallotStartBlocked(reason: BallotStartBlockReason) {
         :election-guid="electionGuid"
         :ballot-guid="ballotGuid"
         :has-keyboard-teller="hasKeyboardTeller"
-        :highlight-teller1="tellerFlashing"
         @ballot-created="handleBallotCreated"
         @ballot-deleted="handleBallotDeleted"
         @ballot-start-blocked="onBallotStartBlocked"

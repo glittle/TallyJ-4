@@ -122,7 +122,11 @@ Location stays read-only on the open ballot in this slice. Adding a name to the 
 
 Implementation:
 - `useActiveTellers` — shared reactive session state over `activeTellerStorage`
-- `ActiveTellerSelector` on the listing and as the Teller 1/2 cells in `BallotEntryPanel`
+- `ActiveTellerSelector` toolbar pair on the ballot listing and on ballot entry. The open-ballot metadata grid does not repeat Teller 1 / Teller 2.
+
+**Decided 29 November 2026:** that toolbar pair is the only teller-at-keyboard control. The metadata grid's Teller 1 / Teller 2 editors are removed so the same session is not edited twice. On a phone, the names already on the ballot come before the search.
+
+**Rejected alternative:** keep the grid and remove the toolbar. The listing and the entry page already share the toolbar pair, and the grid was the duplicate.
 
 ## Concurrent tellers: automated coverage is SQLite, not a browser driver
 
@@ -176,6 +180,15 @@ There is no archived stage and no archive flag on the election. The super-admin 
 **Status:** active  
 **Evidence:** inferred
 
-Stage pages in the election sidebar are anchors. The parent is navigation. A plain left-click still uses the existing in-app route and closes the phone sidebar. Ctrl, Cmd, Shift, Alt, and middle-click keep the browser's link behavior. Which stages are expanded is unchanged.
+Stage pages in the election sidebar are anchors. The parent is navigation. A plain left-click still uses the existing in-app route and closes the phone sidebar. Ctrl, Cmd, Shift, Alt, and middle-click keep the browser's link behavior.
 
 **Rejected alternative:** give the group `role="menu"` and keep `role="menuitem"` on each page. That asks for a menu keyboard model this sidebar does not have.
+
+## Stage radios are the only stage switch
+
+**Status:** active  
+**Evidence:** confirmed
+
+The stage radios in the sidebar change the election stage. The stage accordions do not. They show and hide that stage's page links. The current stage's pages are open. The other stages are collapsed. Opening another stage's pages to follow a link does not change the stage, and the next stage change or sidebar sync collapses back to the current stage only.
+
+**Rejected alternative:** let the accordions change the stage, or keep several stages open from a saved preference. The radios are the switch. A saved multi-open sidebar reads as more than one current stage.

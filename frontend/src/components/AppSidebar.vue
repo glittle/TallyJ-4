@@ -305,7 +305,7 @@ function dockSidebar() {
   .version-tooltip {
     text-align: center;
     font-size: 0.75em;
-    color: var(--color-gray-500);
+    color: var(--color-sidebar-muted);
     margin: 4px 0 6px 0;
   }
 
