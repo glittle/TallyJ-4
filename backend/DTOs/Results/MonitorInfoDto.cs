@@ -159,7 +159,9 @@ public class OnlineVotingInfoDto
     public int ProcessingOnlineBallots { get; set; }
 
     /// <summary>
-    /// Indicates whether online voting is currently enabled.
+    /// Whether online voting is on right now
+    /// (<see cref="Backend.Helpers.OnlineVotingWindow.IsCurrentlyOpen"/>).
+    /// A stored open time, or the setup flag alone, is not this value.
     /// </summary>
     public bool OnlineVotingEnabled { get; set; }
 

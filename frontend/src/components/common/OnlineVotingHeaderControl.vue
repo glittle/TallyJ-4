@@ -3,6 +3,7 @@ import { useNotifications } from "@/composables/useNotifications";
 import { isFullTeller } from "@/domain/guestTellerAccess";
 import { useElectionStore } from "@/stores/electionStore";
 import { extractApiErrorMessage } from "@/utils/errorHandler";
+import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
 import { paidChannelMessageKey } from "@/utils/paidChannelMessage";
 import { buildOnlineWindowSummary } from "@/utils/onlineVotingWindowSummary";
 import { DateTime } from "luxon";
@@ -18,7 +19,7 @@ const saveResults = ref("");
 
 const drawerOpen = ref(false);
 const saving = ref(false);
-/** Ticks while the drawer is open so relative phrases stay fresh. */
+/** Ticks while the chip is shown so open and close cross without opening the drawer. */
 const nowTick = ref(DateTime.now());
 let nowTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -40,33 +41,6 @@ const showControl = computed(
     Boolean(election.value?.useOnlineVoting),
 );
 
-/** Whether the form window (or saved election when form empty) is open now. */
-function isOpenAt(
-  openValue: Date | string | null | undefined,
-  closeValue: Date | string | null | undefined,
-  nowMs: number = Date.now(),
-): boolean {
-  const openMs = openValue ? new Date(openValue).getTime() : null;
-  const closeMs = closeValue ? new Date(closeValue).getTime() : null;
-  if (openMs !== null && Number.isNaN(openMs)) {
-    return false;
-  }
-  if (closeMs !== null && Number.isNaN(closeMs)) {
-    return false;
-  }
-  if (openMs !== null && nowMs < openMs) {
-    return false;
-  }
-  if (closeMs !== null && nowMs >= closeMs) {
-    return false;
-  }
-  // No dates yet → closed.
-  if (openMs === null && closeMs === null) {
-    return false;
-  }
-  return true;
-}
-
 const form = reactive<{
   onlineWhenOpen: Date | null;
   onlineWhenClose: Date | null;
@@ -77,18 +51,21 @@ const form = reactive<{
   onlineCloseIsEstimate: true,
 });
 
-/** Green when the saved election window is active; red otherwise. */
-const isWindowOpen = computed(() => {
-  const e = election.value;
-  if (!e?.useOnlineVoting) {
-    return false;
-  }
-  return isOpenAt(e.onlineWhenOpen, e.onlineWhenClose);
-});
+/** Green when the saved election window is on; red otherwise. */
+const isWindowOpen = computed(() =>
+  isOnlineVotingOn(election.value, nowTick.value.toMillis()),
+);
 
-/** Status for the drawer summary — reflects form values as shown (even unsaved). */
+/** Drawer summary uses the same rule, with the setup flag already on. */
 const isFormWindowOpen = computed(() =>
-  isOpenAt(form.onlineWhenOpen, form.onlineWhenClose, nowTick.value.toMillis()),
+  isOnlineVotingOn(
+    {
+      useOnlineVoting: true,
+      onlineWhenOpen: form.onlineWhenOpen,
+      onlineWhenClose: form.onlineWhenClose,
+    },
+    nowTick.value.toMillis(),
+  ),
 );
 
 const windowSummary = computed(() =>
@@ -131,17 +108,40 @@ watch(
   { immediate: true },
 );
 
+function startNowTick() {
+  nowTick.value = DateTime.now();
+  if (nowTimer) {
+    return;
+  }
+  nowTimer = setInterval(() => {
+    nowTick.value = DateTime.now();
+  }, 1000);
+}
+
+function stopNowTick() {
+  if (nowTimer) {
+    clearInterval(nowTimer);
+    nowTimer = null;
+  }
+}
+
+// Tick while the chip is shown, including before the window opens.
+// Closing the drawer must not stop it.
+watch(
+  showControl,
+  (shown) => {
+    if (shown) {
+      startNowTick();
+    } else {
+      stopNowTick();
+    }
+  },
+  { immediate: true },
+);
+
 watch(drawerOpen, (open) => {
   if (open) {
     nowTick.value = DateTime.now();
-    if (!nowTimer) {
-      nowTimer = setInterval(() => {
-        nowTick.value = DateTime.now();
-      }, 30_000);
-    }
-  } else if (nowTimer) {
-    clearInterval(nowTimer);
-    nowTimer = null;
   }
 });
 
@@ -155,10 +155,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  if (nowTimer) {
-    clearInterval(nowTimer);
-    nowTimer = null;
-  }
+  stopNowTick();
 });
 
 function toDate(value?: string | null): Date | null {

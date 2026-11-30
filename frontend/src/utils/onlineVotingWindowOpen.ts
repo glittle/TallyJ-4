@@ -1,3 +1,19 @@
+/**
+ * Whether online voting is on. Same rule as backend
+ * OnlineVotingWindow.IsCurrentlyOpen: the setup flag is on, the open time is
+ * set and has been reached, and the close time is unset or still ahead. The
+ * exact close instant is off. An unset open time is off.
+ *
+ * The monitor and the dashboard both use this. Do not treat a stored open
+ * time, or the setup flag alone, as on.
+ */
+export function isOnlineVotingOn(
+  election: Parameters<typeof isOnlineVotingCurrentlyOpen>[0],
+  nowMs: number = Date.now(),
+): boolean {
+  return isOnlineVotingCurrentlyOpen(election, nowMs);
+}
+
 /** Matches backend OnlineVotingWindow.IsCurrentlyOpen / voter submit. */
 export function isOnlineVotingCurrentlyOpen(
   election:

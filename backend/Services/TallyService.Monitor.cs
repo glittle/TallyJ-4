@@ -122,8 +122,12 @@ public partial class TallyService
 
         var onlineVotingInfo = new OnlineVotingInfoDto
         {
-            // True when an open time is stored. UseOnlineVoting is not read.
-            OnlineVotingEnabled = election.OnlineWhenOpen.HasValue,
+            // Same window as voter submit and the dashboard. A stored open
+            // time alone is not enough, and the setup flag alone is not enough.
+            OnlineVotingEnabled = OnlineVotingWindow.IsCurrentlyOpen(
+                election.UseOnlineVoting,
+                election.OnlineWhenOpen,
+                election.OnlineWhenClose),
             OnlineVotingStart = election.OnlineWhenOpen,
             OnlineVotingEnd = election.OnlineWhenClose,
             TotalOnlineBallots = onlineCounts.Total,

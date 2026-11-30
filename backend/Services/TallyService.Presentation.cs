@@ -223,27 +223,36 @@ public partial class TallyService
 
     private async Task CalculateDemographicAreaBreakdownAsync(Guid electionGuid, List<DemographicTurnoutDto> demographicBreakdown)
     {
-        var areas = await _context.People
+        // Received ballots in this area: a Front Desk method (paper and the
+        // other recorded methods) or a Processed online ballot. HasOnlineBallot
+        // is set on Draft and is not a received ballot. Pending Submitted is
+        // not received yet. People with no area are left out.
+        var processedOnline = (await _context.OnlineVotingInfos
+            .AsNoTracking()
+            .Where(o => o.ElectionGuid == electionGuid && o.Status == OnlineBallotStatus.Processed)
+            .Select(o => o.PersonGuid)
+            .ToListAsync()).ToHashSet();
+
+        var people = await _context.People
+            .AsNoTracking()
             .Where(p => p.ElectionGuid == electionGuid && p.CanVote == true && p.Area != null)
-            .GroupBy(p => p.Area)
-            .Select(g => new
-            {
-                Area = g.Key,
-                TotalVoters = g.Count(),
-                // The online-ballot flag, not an accepted vote and not other methods.
-                Voted = g.Count(p => p.HasOnlineBallot == true)
-            })
+            .Select(p => new { p.Area, p.PersonGuid, p.VotingMethod })
             .ToListAsync();
 
-        foreach (var area in areas)
+        foreach (var area in people.GroupBy(p => p.Area).OrderBy(g => g.Key))
         {
+            var totalVoters = area.Count();
+            var voted = area.Count(p =>
+                VotingMethodCodes.HasVotedForCounts(
+                    p.VotingMethod,
+                    processedOnline.Contains(p.PersonGuid)));
             demographicBreakdown.Add(new DemographicTurnoutDto
             {
                 DemographicCategory = "Area",
-                DemographicValue = area.Area ?? UnknownFallbackValue,
-                TotalVoters = area.TotalVoters,
-                Voted = area.Voted,
-                TurnoutPercentage = area.TotalVoters > 0 ? (decimal)area.Voted / area.TotalVoters * 100 : 0
+                DemographicValue = area.Key ?? UnknownFallbackValue,
+                TotalVoters = totalVoters,
+                Voted = voted,
+                TurnoutPercentage = totalVoters > 0 ? (decimal)voted / totalVoters * 100 : 0
             });
         }
     }

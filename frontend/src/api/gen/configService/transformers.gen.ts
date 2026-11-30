@@ -144,6 +144,12 @@ const electionsElectionSummaryDtoSchemaResponseTransformer = (data: any) => {
     if (data.dateOfElection) {
         data.dateOfElection = new Date(data.dateOfElection);
     }
+    if (data.onlineWhenOpen) {
+        data.onlineWhenOpen = new Date(data.onlineWhenOpen);
+    }
+    if (data.onlineWhenClose) {
+        data.onlineWhenClose = new Date(data.onlineWhenClose);
+    }
     return data;
 };
 

@@ -175,6 +175,15 @@ There is no archived stage and no archive flag on the election. The super-admin 
 
 **Rejected alternative:** classify open versus upcoming from `DateOfElection`. A Finalized election with a past date, and a SettingUp election with a past date, were counted as open.
 
+## Setup step 2 starts blank
+
+**Status:** active  
+**Evidence:** confirmed (issue #470, owner decision 2026-11-29)
+
+Step 1 stores the election name and date only. Number to elect, election type, and election mode stay unset. Step 2 is complete only when the number is greater than 0 and the type and mode are known codes. Saving step 2 requires all three; a missing JSON value does not become LSA, Normal, or 1.
+
+**Rejected alternative:** write number to elect 1, type LSA, and mode N on step 1. That made step 2 look finished before the owner chose.
+
 ## Sidebar stage pages are links
 
 **Status:** active  

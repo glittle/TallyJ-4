@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isOnlineVotingCurrentlyOpen } from "../onlineVotingWindowOpen";
+import {
+  isOnlineVotingCurrentlyOpen,
+  isOnlineVotingOn,
+} from "../onlineVotingWindowOpen";
 
 const now = Date.parse("2026-09-09T12:00:00.000Z");
 
@@ -86,5 +89,42 @@ describe("isOnlineVotingCurrentlyOpen", () => {
         now,
       ),
     ).toBe(true);
+  });
+});
+
+describe("isOnlineVotingOn", () => {
+  const now = Date.parse("2026-09-09T12:00:00.000Z");
+  const openWindow = {
+    useOnlineVoting: true,
+    onlineWhenOpen: "2026-09-09T11:00:00.000Z",
+    onlineWhenClose: "2026-09-09T13:00:00.000Z",
+  };
+
+  it("is the same window the monitor and the dashboard use", () => {
+    expect(isOnlineVotingOn(openWindow, now)).toBe(
+      isOnlineVotingCurrentlyOpen(openWindow, now),
+    );
+    expect(
+      isOnlineVotingOn({ ...openWindow, useOnlineVoting: false }, now),
+    ).toBe(false);
+    // The open instant counts. The close instant does not.
+    expect(
+      isOnlineVotingOn(
+        { ...openWindow, onlineWhenOpen: "2026-09-09T12:00:00.000Z" },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      isOnlineVotingOn(
+        { ...openWindow, onlineWhenClose: "2026-09-09T12:00:00.000Z" },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isOnlineVotingOn({ ...openWindow, onlineWhenClose: null }, now),
+    ).toBe(true);
+    expect(isOnlineVotingOn({ ...openWindow, onlineWhenOpen: null }, now)).toBe(
+      false,
+    );
   });
 });

@@ -56,9 +56,29 @@ public class ElectionSummaryDto
     public bool IsTellerAccessOpen { get; set; }
 
     /// <summary>
-    /// Whether online voting is currently enabled for this election.
+    /// Whether online voting is on right now. This is
+    /// <see cref="Backend.Helpers.OnlineVotingWindow.IsCurrentlyOpen"/>:
+    /// the setup flag is on, the open time is set and has been reached, and
+    /// the close time is unset or still ahead. The exact close instant is off.
     /// </summary>
     public bool IsOnlineVotingEnabled { get; set; }
+
+    /// <summary>
+    /// Setup switch. Dates on <see cref="OnlineWhenOpen"/> and
+    /// <see cref="OnlineWhenClose"/> decide whether voting is on.
+    /// </summary>
+    public bool UseOnlineVoting { get; set; }
+
+    /// <summary>
+    /// When online voting opens. Unset is not open.
+    /// </summary>
+    public DateTimeOffset? OnlineWhenOpen { get; set; }
+
+    /// <summary>
+    /// When online voting closes. Unset stays open after the open time.
+    /// The exact close instant is closed.
+    /// </summary>
+    public DateTimeOffset? OnlineWhenClose { get; set; }
 
     /// <summary>
     /// Whether this election is marked as a test election.

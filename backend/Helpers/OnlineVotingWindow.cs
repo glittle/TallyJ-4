@@ -4,11 +4,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Backend.Helpers;
 
 /// <summary>
-/// The only online-voting window check. Online voting must be on, the open
-/// time must be set and already reached, and the close time must be unset or
-/// still ahead. The exact close instant is closed. An unset open time is not
-/// open. Sign-in, login-code request and verify, kiosk codes, ballot submit,
-/// and the available-elections list all use this.
+/// The only online-voting window check, and the only "online voting is on"
+/// check. Online voting must be on, the open time must be set and already
+/// reached, and the close time must be unset or still ahead. The exact close
+/// instant is closed. An unset open time is not open. Sign-in, login-code
+/// request and verify, kiosk codes, ballot submit, the available-elections
+/// list, the monitor, the dashboard live stats, and the election list all
+/// use this.
 /// </summary>
 public static class OnlineVotingWindow
 {

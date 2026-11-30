@@ -73,6 +73,15 @@ Monitor "Ballots entered" for a location is every ballot at that location, the s
 
 **Rejected alternative:** count only Ok ballots on the presentation screen. Rejected — a Too Few ballot was still received, and the screen then showed 1 ballot for an election that received 3.
 
+## Area turnout counts every received ballot
+
+**Status:** active  
+**Evidence:** confirmed (issue #470, owner decision 2026-11-29)
+
+Demographic area turnout counts people who can vote in that area and have a received ballot. Received is the same rule as VotersByArea voted: a Front Desk method (in person, mailed, dropped off, and the other recorded methods) or a Processed online ballot. A person with both counts once. People with no area are omitted.
+
+**Rejected alternative:** count `Person.HasOnlineBallot`. That ignored paper ballots and counted a Draft, which is not a received ballot. A Submitted online row that is not yet accepted is not received either.
+
 ## Presentation is a projector view
 
 **Status:** active  

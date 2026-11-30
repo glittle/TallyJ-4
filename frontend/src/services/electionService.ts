@@ -1,3 +1,4 @@
+import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
 import type { ElectionStage } from "../domain/electionStages";
 import type {
   CreateElectionDto,
@@ -84,7 +85,11 @@ export const electionService = {
         voterCount: item.voterCount ?? 0,
         ballotCount: item.ballotCount ?? 0,
         isTellerAccessOpen: item.isTellerAccessOpen ?? false,
-        isOnlineVotingEnabled: item.isOnlineVotingEnabled ?? false,
+        isOnlineVotingEnabled: isOnlineVotingOn({
+          useOnlineVoting: item.useOnlineVoting,
+          onlineWhenOpen: item.onlineWhenOpen,
+          onlineWhenClose: item.onlineWhenClose,
+        }),
         showAsTest: item.showAsTest ?? false,
         // Summary API exposes `toElect`; rest of the app uses `numberToElect`.
         numberToElect: item.toElect ?? undefined,

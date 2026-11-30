@@ -2434,6 +2434,19 @@ export const Elections_ElectionSummaryDtoSchema = {
         isOnlineVotingEnabled: {
             type: 'boolean'
         },
+        useOnlineVoting: {
+            type: 'boolean'
+        },
+        onlineWhenOpen: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true
+        },
+        onlineWhenClose: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true
+        },
         showAsTest: {
             type: 'boolean',
             nullable: true
@@ -7748,7 +7761,8 @@ export const Setup_ElectionStep2DtoSchema = {
         },
         numberToElect: {
             type: 'integer',
-            format: 'int32'
+            format: 'int32',
+            nullable: true
         },
         electionType: {
             $ref: '#/components/schemas/Enumerations_ElectionTypeCode'
@@ -8610,6 +8624,19 @@ export const Elections_ElectionSummaryDtoWritableSchema = {
         },
         isOnlineVotingEnabled: {
             type: 'boolean'
+        },
+        useOnlineVoting: {
+            type: 'boolean'
+        },
+        onlineWhenOpen: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true
+        },
+        onlineWhenClose: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true
         },
         showAsTest: {
             type: 'boolean',

@@ -113,7 +113,13 @@ public class ElectionService : IElectionService
             BallotCount = ballotCounts.TryGetValue(e.ElectionGuid, out var ballotCount) ? ballotCount : 0,
             ElectionType = ElectionTypeEnum.ParseCode(e.ElectionType),
             IsTellerAccessOpen = ElectionTellerAccessHelper.IsGuestTellerAccessOpen(e.ListedForPublicAsOf),
-            IsOnlineVotingEnabled = e.UseOnlineVoting,
+            IsOnlineVotingEnabled = OnlineVotingWindow.IsCurrentlyOpen(
+                e.UseOnlineVoting,
+                e.OnlineWhenOpen,
+                e.OnlineWhenClose),
+            UseOnlineVoting = e.UseOnlineVoting,
+            OnlineWhenOpen = e.OnlineWhenOpen,
+            OnlineWhenClose = e.OnlineWhenClose,
             ShowAsTest = e.ShowAsTest,
             ToElect = e.NumberToElect,
         }).ToList();
