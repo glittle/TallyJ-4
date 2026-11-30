@@ -11627,6 +11627,19 @@
           "isOnlineVotingEnabled": {
             "type": "boolean"
           },
+          "useOnlineVoting": {
+            "type": "boolean"
+          },
+          "onlineWhenOpen": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "onlineWhenClose": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "showAsTest": {
             "type": "boolean",
             "nullable": true
@@ -16773,7 +16786,8 @@
           },
           "numberToElect": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "nullable": true
           },
           "electionType": {
             "$ref": "#/components/schemas/Enumerations_ElectionTypeCode"

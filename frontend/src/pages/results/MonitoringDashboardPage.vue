@@ -264,7 +264,7 @@
         </el-card>
 
         <OnlineVotingMonitorPanel
-          :info="monitorInfo.onlineVotingInfo"
+          :info="onlineVotingPanelInfo!"
           :close-countdown="closeCountdown"
           :close-line="closeSummary.closeLine"
           :close-remaining-clock="closeRemainingClock"
@@ -301,6 +301,7 @@ import {
   getOnlineVotingCloseCountdown,
   scheduleOnlineCloseAt,
 } from "@/utils/onlineVotingCloseCountdown";
+import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
 import { buildOnlineWindowSummary } from "@/utils/onlineVotingWindowSummary";
 import {
   Check,
@@ -353,13 +354,48 @@ const closeIsEstimate = computed(() => {
   return current.onlineCloseIsEstimate ?? true;
 });
 
-const closeCountdown = computed(() =>
-  getOnlineVotingCloseCountdown(
+/** Loaded election that carries the setup flag and window. */
+const electionForOnlineVoting = computed(() => {
+  const current = electionStore.currentElection;
+  if (!current || current.electionGuid !== electionGuid) {
+    return null;
+  }
+  if (current.useOnlineVoting === undefined) {
+    return null;
+  }
+  return current;
+});
+
+/**
+ * Shared with the dashboard list. A loaded election uses the window rule.
+ * Before that election is loaded, the monitor payload's flag is the same rule.
+ */
+const onlineVotingOn = computed(() => {
+  if (electionForOnlineVoting.value) {
+    return isOnlineVotingOn(electionForOnlineVoting.value);
+  }
+  return monitorInfo.value?.onlineVotingInfo.onlineVotingEnabled === true;
+});
+
+const onlineVotingPanelInfo = computed(() => {
+  const info = monitorInfo.value?.onlineVotingInfo;
+  if (!info) {
+    return info;
+  }
+  return { ...info, onlineVotingEnabled: onlineVotingOn.value };
+});
+
+const closeCountdown = computed(() => {
+  const countdown = getOnlineVotingCloseCountdown(
     monitorInfo.value?.onlineVotingInfo.onlineVotingStart,
     monitorInfo.value?.onlineVotingInfo.onlineVotingEnd,
     nowTick.value.toJSDate(),
-  ),
-);
+  );
+  if (!onlineVotingOn.value) {
+    return { ...countdown, isWindowOpen: false, isClosingSoon: false };
+  }
+  return countdown;
+});
 
 const closeSummary = computed(() =>
   buildOnlineWindowSummary(

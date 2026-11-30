@@ -735,6 +735,9 @@ export type ElectionsElectionSummaryDto = {
     electionMode?: EnumerationsElectionModeCode;
     isTellerAccessOpen?: boolean;
     isOnlineVotingEnabled?: boolean;
+    useOnlineVoting?: boolean;
+    onlineWhenOpen?: Date | null;
+    onlineWhenClose?: Date | null;
     showAsTest?: boolean | null;
     readonly toElect?: number | null;
 };
@@ -2253,7 +2256,7 @@ export type SetupElectionStep1Dto = {
 
 export type SetupElectionStep2Dto = {
     electionGuid?: string;
-    numberToElect?: number;
+    numberToElect?: number | null;
     electionType?: EnumerationsElectionTypeCode;
     electionMode?: EnumerationsElectionModeCode;
 };
@@ -2501,6 +2504,9 @@ export type ElectionsElectionSummaryDtoWritable = {
     electionMode?: EnumerationsElectionModeCode;
     isTellerAccessOpen?: boolean;
     isOnlineVotingEnabled?: boolean;
+    useOnlineVoting?: boolean;
+    onlineWhenOpen?: Date | null;
+    onlineWhenClose?: Date | null;
     showAsTest?: boolean | null;
 };
 

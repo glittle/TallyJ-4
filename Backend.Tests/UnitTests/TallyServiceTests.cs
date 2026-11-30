@@ -1746,6 +1746,117 @@ public class TallyServiceTests : ServiceTestBase
         return location;
     }
 
+    [Fact]
+    public async Task GetDetailedStatistics_AreaTurnout_CountsPaperAndProcessedOnline_NotDrafts()
+    {
+        var election = await CreateTestElectionAsync();
+        var northPaper = new Person
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = Guid.NewGuid(),
+            LastName = "Paper",
+            Area = "North",
+            CanVote = true,
+            VotingMethod = "P",
+            RowVersion = new byte[8]
+        };
+        var northOnline = new Person
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = Guid.NewGuid(),
+            LastName = "Online",
+            Area = "North",
+            CanVote = true,
+            HasOnlineBallot = true,
+            RowVersion = new byte[8]
+        };
+        var northDraft = new Person
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = Guid.NewGuid(),
+            LastName = "Draft",
+            Area = "North",
+            CanVote = true,
+            HasOnlineBallot = true,
+            RowVersion = new byte[8]
+        };
+        var northPending = new Person
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = Guid.NewGuid(),
+            LastName = "Pending",
+            Area = "North",
+            CanVote = true,
+            HasOnlineBallot = true,
+            RowVersion = new byte[8]
+        };
+        var northAbsent = new Person
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = Guid.NewGuid(),
+            LastName = "Absent",
+            Area = "North",
+            CanVote = true,
+            RowVersion = new byte[8]
+        };
+        var southMailed = new Person
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = Guid.NewGuid(),
+            LastName = "Mailed",
+            Area = "South",
+            CanVote = true,
+            VotingMethod = "M",
+            RowVersion = new byte[8]
+        };
+        var noArea = new Person
+        {
+            ElectionGuid = election.ElectionGuid,
+            PersonGuid = Guid.NewGuid(),
+            LastName = "NoArea",
+            CanVote = true,
+            VotingMethod = "P",
+            RowVersion = new byte[8]
+        };
+        Context.People.AddRange(northPaper, northOnline, northDraft, northPending, northAbsent, southMailed, noArea);
+        Context.OnlineVotingInfos.AddRange(
+            new OnlineVotingInfo
+            {
+                ElectionGuid = election.ElectionGuid,
+                PersonGuid = northOnline.PersonGuid,
+                Status = OnlineBallotStatus.Processed
+            },
+            new OnlineVotingInfo
+            {
+                ElectionGuid = election.ElectionGuid,
+                PersonGuid = northDraft.PersonGuid,
+                Status = OnlineBallotStatus.Draft
+            },
+            new OnlineVotingInfo
+            {
+                ElectionGuid = election.ElectionGuid,
+                PersonGuid = northPending.PersonGuid,
+                Status = OnlineBallotStatus.Submitted
+            });
+        await Context.SaveChangesAsync();
+
+        var stats = await _service.GetDetailedStatisticsAsync(election.ElectionGuid);
+        var areas = stats.TurnoutAnalysis.DemographicBreakdown
+            .Where(d => d.DemographicCategory == "Area")
+            .ToList();
+
+        var north = Assert.Single(areas, a => a.DemographicValue == "North");
+        Assert.Equal(5, north.TotalVoters);
+        Assert.Equal(2, north.Voted);
+        Assert.Equal(40m, north.TurnoutPercentage);
+
+        var south = Assert.Single(areas, a => a.DemographicValue == "South");
+        Assert.Equal(1, south.TotalVoters);
+        Assert.Equal(1, south.Voted);
+        Assert.Equal(100m, south.TurnoutPercentage);
+        Assert.DoesNotContain(areas, a => a.DemographicValue == "NoArea");
+    }
+
     private async Task<List<Person>> CreateTestPeopleAsync(Guid electionGuid, int count)
     {
         var people = new List<Person>();

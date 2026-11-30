@@ -27,8 +27,9 @@ public class SetupService : ISetupService
     }
 
     /// <summary>
-    /// Creates an election in SettingUp with number to elect 1, type LSA, and mode N.
-    /// Those defaults already make step 2 look complete. No owner row is written.
+    /// Creates an election in SettingUp with the name and date only.
+    /// Number to elect, type, and mode stay unset so step 2 is not complete
+    /// until the owner chooses them. No owner row is written.
     /// </summary>
     /// <param name="step1Dto">The data transfer object containing basic election information.</param>
     /// <returns>An ElectionDto representing the newly created election.</returns>
@@ -40,10 +41,7 @@ public class SetupService : ISetupService
             Name = step1Dto.Name,
             DateOfElection = step1Dto.DateOfElection,
             ElectionStage = ElectionStage.SettingUp,
-            RowVersion = new byte[8],
-            NumberToElect = 1,
-            ElectionType = ElectionTypeEnum.LSA.Code,
-            ElectionMode = ElectionModeEnum.Normal.Code
+            RowVersion = new byte[8]
         };
 
         _context.Elections.Add(election);
@@ -71,8 +69,8 @@ public class SetupService : ISetupService
         }
 
         election.NumberToElect = step2Dto.NumberToElect;
-        election.ElectionType = step2Dto.ElectionType.ToString();
-        election.ElectionMode = step2Dto.ElectionMode.ToString();
+        election.ElectionType = ElectionTypeEnum.ToCodeString(step2Dto.ElectionType);
+        election.ElectionMode = ElectionModeEnum.ToCodeString(step2Dto.ElectionMode);
 
         await _context.SaveChangesAsync();
 
@@ -97,10 +95,11 @@ public class SetupService : ISetupService
         }
 
         var step1Complete = !string.IsNullOrWhiteSpace(election.Name);
-        var step2Complete = election.NumberToElect.HasValue &&
-                           election.NumberToElect > 0 &&
-                           !string.IsNullOrWhiteSpace(election.ElectionType) &&
-                           !string.IsNullOrWhiteSpace(election.ElectionMode);
+        // Blank step-1 rows have no number, type, or mode. A stored string that
+        // is not a known code is not a choice the owner made.
+        var step2Complete = election.NumberToElect is > 0 &&
+                           ElectionTypeEnum.ParseCode(election.ElectionType) != null &&
+                           ElectionModeEnum.ParseCode(election.ElectionMode) != null;
 
         var progressPercent = 0;
         if (step1Complete) progressPercent += 50;

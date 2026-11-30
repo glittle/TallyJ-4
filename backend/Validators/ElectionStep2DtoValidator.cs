@@ -19,14 +19,17 @@ public class ElectionStep2DtoValidator : AbstractValidator<ElectionStep2Dto>
             .NotEmpty().WithMessage("Election GUID is required");
 
         RuleFor(x => x.NumberToElect)
+            .NotNull().WithMessage("Number to elect is required")
             .GreaterThan(0).WithMessage("Number to elect must be greater than 0")
             .LessThanOrEqualTo(100).WithMessage("Number to elect must not exceed 100");
 
         RuleFor(x => x.ElectionType)
+            .NotNull().WithMessage("Election type is required")
             .IsInEnum()
             .WithMessage($"Election type must be one of: {string.Join(", ", ElectionTypeEnum.AllCodes)}");
 
         RuleFor(x => x.ElectionMode)
+            .NotNull().WithMessage("Election mode is required")
             .IsInEnum()
             .WithMessage($"Election mode must be one of: {string.Join(", ", ElectionModeEnum.All.Select(m => $"{m.Code} ({m.Description})"))}");
     }

@@ -57,11 +57,13 @@ Paper ballots entered by tellers, imported ballots, and the tally's Too Few spoi
 ## One online voting window
 
 **Status:** active  
-**Evidence:** confirmed (issue #453; Glen approved the proposed fix on 2026-11-15)
+**Evidence:** confirmed (issue #453; Glen approved the proposed fix on 2026-11-15). Monitor and dashboard use this same window for "online voting is on": confirmed (issue #470, owner decision 2026-11-29)
 
-Every voter path uses `OnlineVotingWindow`: Google, Facebook, Kakao, and Telegram sign-in, email and phone login-code request and verify, kiosk code verify, ballot submit, and the available-elections list. Online voting is on, the open time is set and has been reached, and the close time is unset or still ahead. The exact close instant is closed. An unset open time is not open. Telegram sign-in applies that rule to the elections that list the Telegram id (email, phone, or kiosk code), not to whichever election happens to be open. Kiosk code verify drops flagged elections and elections with no approved owner or co-admin when one is rejected, the same filter a login-code request uses.
+Every voter path uses `OnlineVotingWindow`: Google, Facebook, Kakao, and Telegram sign-in, email and phone login-code request and verify, kiosk code verify, ballot submit, and the available-elections list. The monitor's `OnlineVotingEnabled`, the dashboard live-stats `onlineVotingActive`, and the election-list `IsOnlineVotingEnabled` use that same check for "online voting is on". The client helper `isOnlineVotingOn` is the same rule for the monitor page and the dashboard list. Online voting is on, the open time is set and has been reached, and the close time is unset or still ahead. The exact close instant is closed. An unset open time is not open. The setup flag alone is not on, and a stored open time alone is not on. Telegram sign-in applies that rule to the elections that list the Telegram id (email, phone, or kiosk code), not to whichever election happens to be open. Kiosk code verify drops flagged elections and elections with no approved owner or co-admin when one is rejected, the same filter a login-code request uses.
 
 **Rejected alternative:** keep three clocks. External sign-in required both ends and treated the close instant as still open. Login-code and kiosk required a set open time and treated a missing close as open. Submit and the available-elections list treated a missing open time as open. A voter could sign in on one path and be refused on submit, or keep submitting after the open time was cleared.
+
+**Rejected alternative:** let the monitor treat a stored open time as on, and let the dashboard treat the setup flag as on. Those disagreed when the flag was on before the open time, after the close time, or while the flag was off.
 
 ## Accept-all of pending online ballots
 

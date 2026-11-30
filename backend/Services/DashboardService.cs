@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Backend.Context;
 using Backend.Enumerations;
 using Backend.DTOs.Dashboard;
+using Backend.Helpers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Services;
@@ -220,8 +221,11 @@ public class DashboardService : IDashboardService
             voterCount = election.People.Count(p => p.CanVote == true),
             locationCount = election.Locations.Count,
             lastActivity = lastLogEntry != default ? (DateTimeOffset?)lastLogEntry : null,
-            // The UseOnlineVoting flag. Open and close times are not read.
-            onlineVotingActive = election.UseOnlineVoting,
+            // Same window as the monitor and voter submit.
+            onlineVotingActive = OnlineVotingWindow.IsCurrentlyOpen(
+                election.UseOnlineVoting,
+                election.OnlineWhenOpen,
+                election.OnlineWhenClose),
             passcode = election.ElectionPasscode
         };
     }
