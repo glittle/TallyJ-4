@@ -19,7 +19,7 @@ const saveResults = ref("");
 
 const drawerOpen = ref(false);
 const saving = ref(false);
-/** Ticks while the drawer is open so relative phrases stay fresh. */
+/** Ticks while the chip is shown so open and close cross without opening the drawer. */
 const nowTick = ref(DateTime.now());
 let nowTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -52,7 +52,9 @@ const form = reactive<{
 });
 
 /** Green when the saved election window is on; red otherwise. */
-const isWindowOpen = computed(() => isOnlineVotingOn(election.value));
+const isWindowOpen = computed(() =>
+  isOnlineVotingOn(election.value, nowTick.value.toMillis()),
+);
 
 /** Drawer summary uses the same rule, with the setup flag already on. */
 const isFormWindowOpen = computed(() =>
@@ -106,17 +108,40 @@ watch(
   { immediate: true },
 );
 
+function startNowTick() {
+  nowTick.value = DateTime.now();
+  if (nowTimer) {
+    return;
+  }
+  nowTimer = setInterval(() => {
+    nowTick.value = DateTime.now();
+  }, 1000);
+}
+
+function stopNowTick() {
+  if (nowTimer) {
+    clearInterval(nowTimer);
+    nowTimer = null;
+  }
+}
+
+// Tick while the chip is shown, including before the window opens.
+// Closing the drawer must not stop it.
+watch(
+  showControl,
+  (shown) => {
+    if (shown) {
+      startNowTick();
+    } else {
+      stopNowTick();
+    }
+  },
+  { immediate: true },
+);
+
 watch(drawerOpen, (open) => {
   if (open) {
     nowTick.value = DateTime.now();
-    if (!nowTimer) {
-      nowTimer = setInterval(() => {
-        nowTick.value = DateTime.now();
-      }, 30_000);
-    }
-  } else if (nowTimer) {
-    clearInterval(nowTimer);
-    nowTimer = null;
   }
 });
 
@@ -130,10 +155,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  if (nowTimer) {
-    clearInterval(nowTimer);
-    nowTimer = null;
-  }
+  stopNowTick();
 });
 
 function toDate(value?: string | null): Date | null {

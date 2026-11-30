@@ -747,6 +747,55 @@ describe("MonitoringDashboardPage close countdown", () => {
     );
   });
 
+  it("crosses the open and close instants while the election stays loaded", async () => {
+    vi.useFakeTimers();
+    try {
+      const start = new Date("2026-09-09T12:00:00.000Z");
+      vi.setSystemTime(start);
+      const open = new Date(start.getTime() + 1000).toISOString();
+      const close = new Date(
+        start.getTime() + 1000 + 6 * 60 * 1000,
+      ).toISOString();
+      mockElection.useOnlineVoting = true;
+      mockElection.onlineWhenOpen = open;
+      mockElection.onlineWhenClose = close;
+      // Stale payload flag stays on. The loaded election and the tick decide.
+      mockMonitor.onlineVotingInfo.onlineVotingEnabled = true;
+      mockMonitor.onlineVotingInfo.onlineVotingStart = open;
+      mockMonitor.onlineVotingInfo.onlineVotingEnd = close;
+
+      const wrapper = await mountPage();
+      expect(
+        wrapper.find("[data-testid='online-voting-enabled-tag']").text(),
+      ).toBe("Online voting is disabled");
+      expect(wrapper.find("[data-testid='online-close-status']").text()).toBe(
+        "Closed",
+      );
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await flushPromises();
+      expect(
+        wrapper.find("[data-testid='online-voting-enabled-tag']").exists(),
+      ).toBe(false);
+      expect(wrapper.find("[data-testid='online-close-status']").text()).toBe(
+        "Open",
+      );
+
+      await vi.advanceTimersByTimeAsync(6 * 60 * 1000);
+      await flushPromises();
+      expect(
+        wrapper.find("[data-testid='online-voting-enabled-tag']").text(),
+      ).toBe("Online voting is disabled");
+      expect(wrapper.find("[data-testid='online-close-status']").text()).toBe(
+        "Closed",
+      );
+
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("uses the election window when the monitor flag is only the setup switch", async () => {
     mockElection.useOnlineVoting = true;
     mockElection.onlineWhenOpen = new Date(

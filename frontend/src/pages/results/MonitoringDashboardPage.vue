@@ -367,12 +367,17 @@ const electionForOnlineVoting = computed(() => {
 });
 
 /**
- * Shared with the dashboard list. A loaded election uses the window rule.
- * Before that election is loaded, the monitor payload's flag is the same rule.
+ * Shared with the dashboard list. A loaded election uses the window rule
+ * against nowTick, which advances every second before the window opens and
+ * after it closes. Before that election is loaded, the monitor payload's
+ * flag is the same rule.
  */
 const onlineVotingOn = computed(() => {
   if (electionForOnlineVoting.value) {
-    return isOnlineVotingOn(electionForOnlineVoting.value);
+    return isOnlineVotingOn(
+      electionForOnlineVoting.value,
+      nowTick.value.toMillis(),
+    );
   }
   return monitorInfo.value?.onlineVotingInfo.onlineVotingEnabled === true;
 });
@@ -634,6 +639,8 @@ function stopAutoRefresh() {
 
 function startCloseCountdownTick() {
   stopCloseCountdownTick();
+  // Always, including before the window opens. The loaded-election "on"
+  // rule reads this tick, so a monitor left on the screen crosses both instants.
   nowTick.value = DateTime.now();
   closeCountdownTimer = setInterval(() => {
     nowTick.value = DateTime.now();
