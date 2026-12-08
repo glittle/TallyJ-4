@@ -430,14 +430,18 @@ public class FrontDeskService : IFrontDeskService
 
     /// <summary>
     /// Location the monitor uses for per-location registered and turnout.
-    /// A guid from this election wins. Otherwise the only location is used.
-    /// Several locations and no selection stay unset.
+    /// Only paper locations count: type code null or Manual. Online and
+    /// Imported are reserved, identified by type, never by name. A paper
+    /// guid from this election wins. Otherwise the only paper location is
+    /// used. Several paper locations and no selection stay unset.
     /// </summary>
     private async Task<Guid?> ResolveCheckInLocationAsync(Guid electionGuid, Guid? requested)
     {
         var locationGuids = await _context.Locations
             .AsNoTracking()
-            .Where(l => l.ElectionGuid == electionGuid)
+            .Where(l => l.ElectionGuid == electionGuid
+                && (l.LocationTypeCode == null
+                    || l.LocationTypeCode == nameof(LocationType.Manual)))
             .Select(l => l.LocationGuid)
             .ToListAsync();
 
@@ -509,8 +513,9 @@ public class FrontDeskService : IFrontDeskService
         person.RegistrationTime = DateTimeOffset.UtcNow;
         person.VotingMethod = checkInDto.VotingMethod;
         // Monitor registered/turnout is people whose VotingLocationGuid is that
-        // location. The desk selection is that value; a one-location election
-        // uses its only location when the client does not send one.
+        // location. The desk selection is that value when it is a paper
+        // location; a one-paper-location election uses that location when the
+        // client does not send one. Online and Imported are not stored.
         person.VotingLocationGuid = await ResolveCheckInLocationAsync(
             person.ElectionGuid,
             checkInDto.VotingLocationGuid);

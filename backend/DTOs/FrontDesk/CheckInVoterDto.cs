@@ -33,9 +33,10 @@ public class CheckInVoterDto
     public string? Teller2 { get; set; }
 
     /// <summary>
-    /// The Front Desk's selected location. Omitted when the election has one
-    /// location: check-in uses that location. Ignored when it is not a location
-    /// of this election.
+    /// The Front Desk's selected paper location (type code null or Manual).
+    /// Online and Imported are not check-in locations. Omitted when the
+    /// election has one paper location: check-in uses that location. Ignored
+    /// when it is not a paper location of this election.
     /// </summary>
     public Guid? VotingLocationGuid { get; set; }
 }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Backend.DTOs.Computers;
 using Backend.DTOs.FrontDesk;
+using Backend.DTOs.Results;
 using Backend.Entities;
 using Backend.Enumerations;
 using Backend.Services;
@@ -100,6 +101,55 @@ public class Issue505FrontDeskLocationMonitorTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task CheckIn_OnlineSelected_IsNotStoredOnTheReservedLocation()
+    {
+        var electionGuid = SeedElection();
+        var hall = SeedLocation(electionGuid, "Main Hall");
+        var centre = SeedLocation(electionGuid, "Community Centre");
+        var online = SeedLocation(electionGuid, "Online", LocationType.Online);
+        var imported = SeedLocation(electionGuid, "Imported", LocationType.Imported);
+        var atOnline = SeedVoter(electionGuid, "Ada");
+        var atImported = SeedVoter(electionGuid, "Bea");
+        await Context.SaveChangesAsync();
+
+        var onlineResult = await CheckIn(electionGuid, atOnline, online.LocationGuid);
+        var importedResult = await CheckIn(electionGuid, atImported, imported.LocationGuid);
+
+        Assert.Null(onlineResult.VotingLocationGuid);
+        Assert.Null(importedResult.VotingLocationGuid);
+        Assert.Null(Reload(atOnline).VotingLocationGuid);
+        Assert.Null(Reload(atImported).VotingLocationGuid);
+
+        var monitor = await _tally.GetMonitorInfoAsync(electionGuid);
+        Assert.Equal(0, Row(monitor, online.LocationGuid).VoterCount);
+        Assert.Equal(0, Row(monitor, imported.LocationGuid).VoterCount);
+        Assert.Equal(0, Row(monitor, hall.LocationGuid).VoterCount);
+        Assert.Equal(0, Row(monitor, centre.LocationGuid).VoterCount);
+    }
+
+    [Fact]
+    public async Task CheckIn_OnePaperLocationPlusOnline_UsesThePaperLocationWhenNoneIsSelected()
+    {
+        var electionGuid = SeedElection();
+        var hall = SeedLocation(electionGuid, "Online");
+        var online = SeedLocation(electionGuid, "Reserved online", LocationType.Online);
+        var omitted = SeedVoter(electionGuid, "Ada");
+        var selectedOnline = SeedVoter(electionGuid, "Bea");
+        await Context.SaveChangesAsync();
+
+        var omittedResult = await CheckIn(electionGuid, omitted, votingLocationGuid: null);
+        var selectedResult = await CheckIn(electionGuid, selectedOnline, online.LocationGuid);
+
+        Assert.Equal(hall.LocationGuid, omittedResult.VotingLocationGuid);
+        Assert.Equal(hall.LocationGuid, selectedResult.VotingLocationGuid);
+        Assert.NotEqual(online.LocationGuid, Reload(selectedOnline).VotingLocationGuid);
+
+        var monitor = await _tally.GetMonitorInfoAsync(electionGuid);
+        Assert.Equal(2, Row(monitor, hall.LocationGuid).VoterCount);
+        Assert.Equal(0, Row(monitor, online.LocationGuid).VoterCount);
+    }
+
+    [Fact]
     public async Task CheckIn_SeveralLocations_LeavesLocationEmptyWhenNoneIsSelected()
     {
         var electionGuid = SeedElection();
@@ -143,17 +193,21 @@ public class Issue505FrontDeskLocationMonitorTests : ServiceTestBase
         return electionGuid;
     }
 
-    private Location SeedLocation(Guid electionGuid, string name)
+    private Location SeedLocation(Guid electionGuid, string name, LocationType? type = null)
     {
         var location = new Location
         {
             ElectionGuid = electionGuid,
             LocationGuid = Guid.NewGuid(),
-            Name = name
+            Name = name,
+            LocationTypeCode = type?.ToString()
         };
         Context.Locations.Add(location);
         return location;
     }
+
+    private static LocationInfoDto Row(MonitorInfoDto monitor, Guid locationGuid) =>
+        Assert.Single(monitor.Locations, l => l.LocationGuid == locationGuid);
 
     private Person SeedVoter(Guid electionGuid, string firstName)
     {
