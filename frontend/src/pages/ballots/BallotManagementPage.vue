@@ -140,7 +140,13 @@ const drawerTitle = computed(() => {
     isNewSession: isNewBallot.value,
   });
   if (ballot.statusCode === "TooFew" || ballot.statusCode === "TooMany") {
-    statusLabel = `${statusLabel} (${ballot.voteCount})`;
+    // The list shows the summary count. The open ballot prefers currentBallot,
+    // whose voteCount is the loaded vote rows and can omit a name not in the list.
+    const listed = ballotStore.ballots.find(
+      (item) => item.ballotGuid === ballot.ballotGuid,
+    );
+    const voteCount = listed?.voteCount ?? ballot.voteCount;
+    statusLabel = `${statusLabel} (${voteCount})`;
   }
 
   return t("ballots.entryDrawerTitle", {

@@ -115,6 +115,11 @@ describe("BallotManagementPage", () => {
           createSuccess: "Ballot created successfully",
           entry: "Ballot Entry - {code}",
           entryPage: "Ballot Entry",
+          entryDrawerTitle: "Ballot — {code} — {status}",
+          statusValue: {
+            Ok: "Ok",
+            TooFew: "Too Few",
+          },
           loadError: "Failed to load ballots",
           allBallots: "All ballots",
           allAtLocation: "All at {name}",
@@ -168,10 +173,10 @@ describe("BallotManagementPage", () => {
             template: '<div class="el-skeleton"></div>',
           },
           ElDrawer: {
-            props: ["modelValue"],
+            props: ["modelValue", "title"],
             emits: ["closed", "update:modelValue"],
             template:
-              '<div v-if="modelValue" class="el-drawer" data-testid="ballot-drawer"><slot></slot><button type="button" class="drawer-close-btn" @click="$emit(\'closed\')">close</button></div>',
+              '<div v-if="modelValue" class="el-drawer" data-testid="ballot-drawer" :data-title="title"><slot></slot><button type="button" class="drawer-close-btn" @click="$emit(\'closed\')">close</button></div>',
           },
           ElIcon: true,
           ElSelect: {
@@ -414,6 +419,60 @@ describe("BallotManagementPage", () => {
 
     const panel = wrapper.findComponent({ name: "BallotEntryPanel" });
     expect(panel.props("hasKeyboardTeller")).toBe(true);
+  });
+
+  it("uses the list vote count in the drawer title when the open ballot omitted a name-not-in-list row", async () => {
+    ballotStore.ballots = [
+      {
+        ...mockBallots[0],
+        ballotCode: "A3",
+        statusCode: "TooFew",
+        voteCount: 4,
+      },
+    ];
+    ballotStore.currentBallot = {
+      ...ballotStore.ballots[0],
+      voteCount: 3,
+      votes: [
+        {
+          rowId: 1,
+          ballotGuid: "ballot-1",
+          positionOnBallot: 1,
+          personGuid: "p1",
+          personFullName: "Ann",
+          statusCode: "ok",
+        },
+        {
+          rowId: 2,
+          ballotGuid: "ballot-1",
+          positionOnBallot: 2,
+          personGuid: "p2",
+          personFullName: "Ben",
+          statusCode: "ok",
+        },
+        {
+          rowId: 3,
+          ballotGuid: "ballot-1",
+          positionOnBallot: 3,
+          personGuid: "p3",
+          personFullName: "Cara",
+          statusCode: "ok",
+        },
+      ],
+    };
+
+    routeState.params = {
+      id: "test-election-guid",
+      ballotId: "ballot-1",
+    };
+    routeState.path = "/elections/test-election-guid/ballot/ballot-1";
+
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(
+      wrapper.get('[data-testid="ballot-drawer"]').attributes("data-title"),
+    ).toBe("Ballot — A3 — Too Few (4)");
   });
 
   it("opens a ballot from the ballot route param on load", async () => {

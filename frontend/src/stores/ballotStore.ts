@@ -371,7 +371,10 @@ export const useBallotStore = defineStore("ballot", () => {
     currentBallot.value = {
       ...existingSummary,
       votes: normalizedVotes,
-      voteCount: normalizedVotes.length,
+      // The list uses votePositions.length, which counts every vote row.
+      // normalizedVotes can omit a name-not-in-list row whose id is only in
+      // those positions, so the open ballot must not count the filtered list.
+      voteCount: voteCount !== undefined ? voteCount : normalizedVotes.length,
       ...(result.ballotStatusCode
         ? { statusCode: String(result.ballotStatusCode) }
         : {}),

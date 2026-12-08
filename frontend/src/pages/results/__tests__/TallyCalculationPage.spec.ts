@@ -2,7 +2,11 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/test/setup";
 import TallyCalculationPage from "../TallyCalculationPage.vue";
-import type { CountReconciliationReportDto, TallyResultDto } from "@/types";
+import type {
+  CountReconciliationReportDto,
+  PersonResultDto,
+  TallyResultDto,
+} from "@/types";
 
 const {
   mockFetchReconciliation,
@@ -222,5 +226,155 @@ describe("TallyCalculationPage reconciliation gate", () => {
     await flushPromises();
 
     expect(wrapper.find(".results-preview").exists()).toBe(false);
+  });
+});
+
+const previewStubs = {
+  ...stubs,
+  ElTable: {
+    props: ["data"],
+    template: '<div class="el-table"><slot /></div>',
+  },
+  ElTableColumn: {
+    props: ["label"],
+    template: `
+      <div class="col">
+        <span class="label">{{ label }}</span>
+        <span v-for="row in ($parent.data || [])" :key="row.personGuid" class="cell">
+          <slot :row="row" />
+        </span>
+      </div>
+    `,
+  },
+  ElTag: {
+    props: ["type"],
+    template: '<span class="section-tag" :data-type="type"><slot /></span>',
+  },
+};
+
+function previewPerson(
+  overrides: Partial<PersonResultDto> & Pick<PersonResultDto, "personGuid">,
+): PersonResultDto {
+  return {
+    fullName: overrides.personGuid,
+    voteCount: 10,
+    rank: 1,
+    section: "E",
+    isTied: false,
+    tieBreakRequired: false,
+    closeToNext: false,
+    closeToPrev: false,
+    ...overrides,
+  };
+}
+
+function previewResult(results: PersonResultDto[]): TallyResultDto {
+  return {
+    electionGuid: "election-1",
+    electionName: "Preview",
+    calculatedAt: "2026-12-07T00:00:00Z",
+    statistics: {
+      totalBallots: 1,
+      ballotsReceived: 1,
+      spoiledBallots: 0,
+      ballotsNeedingReview: 0,
+      totalVotes: 10,
+      validVotes: 10,
+      invalidVotes: 0,
+      numVoters: 1,
+      numEligiblePeople: 1,
+      numberToElect: 9,
+      numberExtra: 0,
+    },
+    results,
+    ties: [],
+  };
+}
+
+function sectionLabels(wrapper: ReturnType<typeof mount>) {
+  const column = wrapper
+    .findAll(".col")
+    .find((col) => col.get(".label").text() === "Section");
+  expect(column, "Section").toBeTruthy();
+  return column!.findAll(".cell").map((cell) => cell.text());
+}
+
+describe("TallyCalculationPage results preview sections", () => {
+  beforeEach(() => {
+    storeState.results = null;
+    storeState.calculating = false;
+  });
+
+  it("labels an unresolved boundary tie as tie-break required instead of elected or other", async () => {
+    storeState.results = previewResult([
+      previewPerson({
+        personGuid: "tied-elected",
+        fullName: "Adams, Ann",
+        section: "E",
+        isTied: true,
+        tieBreakRequired: true,
+      }),
+      previewPerson({
+        personGuid: "tied-other",
+        fullName: "Baker, Bo",
+        section: "O",
+        isTied: true,
+        tieBreakRequired: true,
+      }),
+      previewPerson({
+        personGuid: "clear-elected",
+        fullName: "Clark, Cy",
+        section: "E",
+      }),
+    ]);
+
+    const wrapper = mount(TallyCalculationPage, {
+      global: { plugins: [i18n], stubs: previewStubs },
+    });
+    await flushPromises();
+
+    expect(sectionLabels(wrapper)).toEqual([
+      "Tie-break Required",
+      "Tie-break Required",
+      "Elected",
+    ]);
+    const tags = wrapper.findAll(".section-tag");
+    expect(tags[0].attributes("data-type")).toBe("danger");
+    expect(tags[1].attributes("data-type")).toBe("danger");
+    expect(tags[2].attributes("data-type")).toBe("success");
+  });
+
+  it("keeps elected and other for a resolved tie and for a tie that does not need a break", async () => {
+    storeState.results = previewResult([
+      previewPerson({
+        personGuid: "resolved-elected",
+        fullName: "Davis, Di",
+        section: "E",
+        isTied: false,
+        tieBreakRequired: false,
+      }),
+      previewPerson({
+        personGuid: "resolved-other",
+        fullName: "Ellis, Ev",
+        section: "O",
+        isTied: false,
+        tieBreakRequired: false,
+      }),
+      previewPerson({
+        personGuid: "elected-only-tie",
+        fullName: "Fox, Fran",
+        section: "E",
+        isTied: true,
+        tieBreakRequired: false,
+      }),
+    ]);
+
+    const wrapper = mount(TallyCalculationPage, {
+      global: { plugins: [i18n], stubs: previewStubs },
+    });
+    await flushPromises();
+
+    expect(sectionLabels(wrapper)).toEqual(["Elected", "Other", "Elected"]);
+    expect(wrapper.text()).not.toContain("Tie-break Required");
   });
 });

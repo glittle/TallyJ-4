@@ -12,6 +12,7 @@ import AnalyzeManualCountsPanel from "../../components/results/AnalyzeManualCoun
 import ReconciliationReportPanel from "../../components/results/ReconciliationReportPanel.vue";
 import { useResultStore } from "../../stores/resultStore";
 import { useElectionStore } from "../../stores/electionStore";
+import type { PersonResultDto } from "../../types";
 
 const router = useRouter();
 const route = useRoute();
@@ -134,6 +135,25 @@ function getSectionLabel(section: string) {
   };
   return labelMap[section] || section;
 }
+
+/**
+ * Within an unresolved boundary tie, section is assigned by name order, so
+ * Elected / Other is arbitrary until the tie-break is entered. Show the same
+ * Tie-break Required flag the Results table uses. A resolved tie keeps its section.
+ */
+function getPreviewSectionLabel(row: PersonResultDto) {
+  if (row.tieBreakRequired) {
+    return t("results.tieBreakRequired");
+  }
+  return getSectionLabel(row.section);
+}
+
+function getPreviewSectionType(row: PersonResultDto) {
+  if (row.tieBreakRequired) {
+    return "danger";
+  }
+  return getSectionType(row.section);
+}
 </script>
 
 <template>
@@ -239,11 +259,11 @@ function getSectionLabel(section: string) {
           <el-table-column
             prop="section"
             :label="$t('results.section')"
-            width="100"
+            min-width="180"
           >
             <template #default="scope">
-              <el-tag :type="getSectionType(scope.row.section)">
-                {{ getSectionLabel(scope.row.section) }}
+              <el-tag :type="getPreviewSectionType(scope.row)">
+                {{ getPreviewSectionLabel(scope.row) }}
               </el-tag>
             </template>
           </el-table-column>
