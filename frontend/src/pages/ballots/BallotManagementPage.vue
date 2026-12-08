@@ -97,6 +97,25 @@ const reservedLocationBlockMessage = computed(() => {
   return undefined;
 });
 
+/** Disabled for a reserved location, or until the keyboard teller is chosen. */
+const addBallotDisabled = computed(
+  () => isReservedLocationSelected.value || !hasKeyboardTeller.value,
+);
+
+const addBallotTitle = computed(() => {
+  if (reservedLocationBlockMessage.value) {
+    return reservedLocationBlockMessage.value;
+  }
+  if (!hasKeyboardTeller.value) {
+    return t("ballots.keyboardTellerRequired");
+  }
+  return undefined;
+});
+
+const showKeyboardTellerHint = computed(
+  () => !hasKeyboardTeller.value && !isReservedLocationSelected.value,
+);
+
 const showLocationColumn = computed(() => locationStore.locations.length > 1);
 
 function ballotLocationLabel(ballot: {
@@ -388,18 +407,23 @@ function handleLocationChange(locationGuid: string | null) {
       <template #header>
         <div class="card-header">
           <div class="header-actions">
-            <el-button
-              type="primary"
-              :loading="creatingBallot"
-              :disabled="isReservedLocationSelected"
-              :title="reservedLocationBlockMessage"
-              @click="handleAddBallot"
-            >
-              <el-icon>
-                <Plus />
-              </el-icon>
-              {{ $t("ballots.addBallot") }}
-            </el-button>
+            <div class="add-ballot-control">
+              <el-button
+                type="primary"
+                :loading="creatingBallot"
+                :disabled="addBallotDisabled"
+                :title="addBallotTitle"
+                @click="handleAddBallot"
+              >
+                <el-icon>
+                  <Plus />
+                </el-icon>
+                {{ $t("ballots.addBallot") }}
+              </el-button>
+              <p v-if="showKeyboardTellerHint" class="add-ballot-hint">
+                {{ $t("ballots.keyboardTellerRequired") }}
+              </p>
+            </div>
           </div>
 
           <ActiveTellerSelector
@@ -551,6 +575,21 @@ function handleLocationChange(locationGuid: string | null) {
   .header-actions {
     display: flex;
     gap: 10px;
+  }
+
+  .add-ballot-control {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    max-width: 16rem;
+  }
+
+  .add-ballot-hint {
+    margin: 0;
+    color: var(--el-text-color-secondary);
+    font-size: var(--font-size-xs);
+    line-height: var(--line-height-tight);
   }
 
   .loading-container {

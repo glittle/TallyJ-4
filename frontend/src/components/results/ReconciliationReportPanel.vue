@@ -7,11 +7,19 @@ import { useI18n } from "vue-i18n";
 const props = defineProps<{
   report: CountReconciliationReportDto | null;
   loading?: boolean;
+  electionGuid: string;
 }>();
 
 const { t } = useI18n();
 
 const rows = computed(() => props.report?.mismatches ?? []);
+const hasFrontDeskCountMismatch = computed(() =>
+  rows.value.some((row) => row.kind === "FrontDeskVsBallots"),
+);
+const frontDeskTo = computed(
+  () => `/elections/${props.electionGuid}/frontdesk`,
+);
+const ballotsTo = computed(() => `/elections/${props.electionGuid}/ballots`);
 
 function kindLabel(kind: string): string {
   const key = `tally.reconciliation.kind.${kind}`;
@@ -78,6 +86,18 @@ function detail(
         :closable="false"
         show-icon
       />
+
+      <p
+        v-if="hasFrontDeskCountMismatch"
+        class="reconciliation-report-panel__fix"
+        data-testid="front-desk-mismatch-hint"
+      >
+        {{ $t("tally.reconciliation.frontDeskMismatchHint") }}
+        <router-link :to="frontDeskTo">{{ $t("nav.frontDesk") }}</router-link>
+        <router-link :to="ballotsTo">{{
+          $t("ballots.management")
+        }}</router-link>
+      </p>
 
       <el-descriptions
         :column="2"
@@ -153,6 +173,15 @@ function detail(
 
   &__counts {
     margin: 16px 0;
+  }
+
+  &__fix {
+    margin: 12px 0 0;
+    color: var(--el-text-color-regular);
+
+    a {
+      margin-inline-start: 12px;
+    }
   }
 
   &__table {

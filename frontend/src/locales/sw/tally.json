@@ -88,5 +88,10 @@
     "t": "Zingine",
     "s": "ai",
     "w": "2026-09-23T17:47:03Z"
+  },
+  "tally.reconciliation.frontDeskMismatchHint": {
+    "t": "Sajili wapiga kura kwenye Meza ya Mbele, au kagua orodha ya karatasi za kura.",
+    "s": "ai",
+    "w": "2026-12-08T04:00:00Z"
   }
 }

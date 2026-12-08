@@ -40,6 +40,13 @@ describe("PeopleManagementPage toolbar", () => {
 
     const toolbar = wrapper.get(".people-toolbar");
     expect(toolbar.attributes("style") ?? "").toMatch(/flex-wrap:\s*wrap/);
+    const retryGroup = toolbar.get("[data-testid='people-retry-group']");
+    expect(
+      retryGroup.find("[data-testid='people-retry-channel']").exists(),
+    ).toBe(true);
+    expect(retryGroup.text()).toContain("Retry failed");
+    expect(retryGroup.classes()).toContain("people-toolbar__retry");
+
     const menu = wrapper.get("[data-testid='people-danger-menu']");
     expect(toolbar.element.contains(menu.element)).toBe(false);
     expect(menu.text()).toContain("Danger");

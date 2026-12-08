@@ -171,3 +171,23 @@ describe("ElectionFormTabs list-mode shortfall", () => {
     );
   });
 });
+
+describe("ElectionFormTabs linked election count", () => {
+  it("prints the translated count once", () => {
+    const model = reactive<UpdateElectionDto>({ name: "Setup" });
+    const wrapper = mount(ElectionFormTabs, {
+      props: {
+        modelValue: model,
+        availableElections: [
+          { electionGuid: "a", name: "One" },
+          { electionGuid: "b", name: "Two" },
+        ],
+      },
+      global: { plugins: [i18n, ElementPlus] },
+    });
+
+    expect(wrapper.get("[data-testid='linked-election-count']").text()).toBe(
+      "2 linked election available",
+    );
+  });
+});

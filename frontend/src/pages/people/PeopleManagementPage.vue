@@ -571,127 +571,142 @@ async function handleDeleteAllPeople() {
                   </el-icon>
                 </template>
               </el-input>
-              <el-select
-                v-model="whatsAppFilter"
-                class="whatsapp-filter"
-                data-testid="people-whatsapp-filter"
-                :aria-label="$t('people.filterWhatsApp')"
+              <span class="people-toolbar__group">
+                <el-select
+                  v-model="whatsAppFilter"
+                  class="whatsapp-filter"
+                  data-testid="people-whatsapp-filter"
+                  :aria-label="$t('people.filterWhatsApp')"
+                >
+                  <el-option
+                    v-for="option in PEOPLE_LIST_WHATSAPP_FILTERS"
+                    :key="option"
+                    :label="$t(`people.filterWhatsAppOption.${option}`)"
+                    :value="option"
+                  />
+                </el-select>
+                <el-select
+                  v-model="lastSendFilter"
+                  class="last-send-filter"
+                  data-testid="people-last-send-filter"
+                  :aria-label="$t('people.filterLastSend')"
+                >
+                  <el-option
+                    v-for="option in PEOPLE_LIST_LAST_SEND_FILTERS"
+                    :key="option"
+                    :label="$t(`people.filterLastSendOption.${option}`)"
+                    :value="option"
+                  />
+                </el-select>
+              </span>
+              <span class="people-toolbar__group">
+                <el-button type="primary" @click="handleAdd">
+                  <el-icon>
+                    <Plus />
+                  </el-icon>
+                  {{ $t("people.addPerson") }}
+                </el-button>
+                <el-button type="default" @click="handleImport">
+                  <el-icon>
+                    <Upload />
+                  </el-icon>
+                  {{ $t("people.importPeople") }}
+                </el-button>
+              </span>
+              <span class="people-toolbar__group">
+                <el-button
+                  type="default"
+                  :disabled="!canCheckWhatsApp || checkingWhatsApp"
+                  :loading="checkingWhatsApp"
+                  @click="handleCheckWhatsAppSelected"
+                >
+                  {{
+                    $t("people.checkWhatsAppSelected", {
+                      count: selectedWithPhone.length,
+                    })
+                  }}
+                </el-button>
+                <el-button
+                  v-if="checkingWhatsApp"
+                  @click="cancelCheckWhatsAppSelected"
+                >
+                  {{ $t("people.checkWhatsAppSelectedCancel") }}
+                </el-button>
+                <el-button
+                  type="default"
+                  :disabled="!canNotifyWhatsApp || notifyingWhatsApp"
+                  :loading="notifyingWhatsApp"
+                  @click="handleNotifyWhatsApp"
+                >
+                  {{
+                    $t("people.notifyWhatsAppSend", {
+                      count: selectedWithPhone.length,
+                    })
+                  }}
+                </el-button>
+                <el-button
+                  v-if="notifyingWhatsApp"
+                  @click="handleAbortWhatsAppNotify"
+                >
+                  {{ $t("people.notifyWhatsAppAbort") }}
+                </el-button>
+              </span>
+              <span class="people-toolbar__group">
+                <el-button
+                  type="default"
+                  :disabled="!canSendEmail || announcing"
+                  :loading="announcing && announcementChannel === 'email'"
+                  @click="handleSendAnnouncement('email')"
+                >
+                  {{
+                    $t("people.sendEmail", { count: selectedWithEmail.length })
+                  }}
+                </el-button>
+                <el-button
+                  type="default"
+                  :disabled="!canSendSms || announcing"
+                  :loading="announcing && announcementChannel === 'sms'"
+                  @click="handleSendAnnouncement('sms')"
+                >
+                  {{
+                    $t("people.sendSms", { count: selectedWithPhone.length })
+                  }}
+                </el-button>
+                <el-button v-if="announcing" @click="handleAbortAnnouncement">
+                  {{ $t("people.notifyWhatsAppAbort") }}
+                </el-button>
+              </span>
+              <span
+                class="people-toolbar__group people-toolbar__retry"
+                data-testid="people-retry-group"
               >
-                <el-option
-                  v-for="option in PEOPLE_LIST_WHATSAPP_FILTERS"
-                  :key="option"
-                  :label="$t(`people.filterWhatsAppOption.${option}`)"
-                  :value="option"
-                />
-              </el-select>
-              <el-select
-                v-model="lastSendFilter"
-                class="last-send-filter"
-                data-testid="people-last-send-filter"
-                :aria-label="$t('people.filterLastSend')"
-              >
-                <el-option
-                  v-for="option in PEOPLE_LIST_LAST_SEND_FILTERS"
-                  :key="option"
-                  :label="$t(`people.filterLastSendOption.${option}`)"
-                  :value="option"
-                />
-              </el-select>
-              <el-button type="primary" @click="handleAdd">
-                <el-icon>
-                  <Plus />
-                </el-icon>
-                {{ $t("people.addPerson") }}
-              </el-button>
-              <el-button type="default" @click="handleImport">
-                <el-icon>
-                  <Upload />
-                </el-icon>
-                {{ $t("people.importPeople") }}
-              </el-button>
-              <el-button
-                type="default"
-                :disabled="!canCheckWhatsApp || checkingWhatsApp"
-                :loading="checkingWhatsApp"
-                @click="handleCheckWhatsAppSelected"
-              >
-                {{
-                  $t("people.checkWhatsAppSelected", {
-                    count: selectedWithPhone.length,
-                  })
-                }}
-              </el-button>
-              <el-button
-                v-if="checkingWhatsApp"
-                @click="cancelCheckWhatsAppSelected"
-              >
-                {{ $t("people.checkWhatsAppSelectedCancel") }}
-              </el-button>
-              <el-button
-                type="default"
-                :disabled="!canNotifyWhatsApp || notifyingWhatsApp"
-                :loading="notifyingWhatsApp"
-                @click="handleNotifyWhatsApp"
-              >
-                {{
-                  $t("people.notifyWhatsAppSend", {
-                    count: selectedWithPhone.length,
-                  })
-                }}
-              </el-button>
-              <el-button
-                v-if="notifyingWhatsApp"
-                @click="handleAbortWhatsAppNotify"
-              >
-                {{ $t("people.notifyWhatsAppAbort") }}
-              </el-button>
-              <el-button
-                type="default"
-                :disabled="!canSendEmail || announcing"
-                :loading="announcing && announcementChannel === 'email'"
-                @click="handleSendAnnouncement('email')"
-              >
-                {{
-                  $t("people.sendEmail", { count: selectedWithEmail.length })
-                }}
-              </el-button>
-              <el-button
-                type="default"
-                :disabled="!canSendSms || announcing"
-                :loading="announcing && announcementChannel === 'sms'"
-                @click="handleSendAnnouncement('sms')"
-              >
-                {{ $t("people.sendSms", { count: selectedWithPhone.length }) }}
-              </el-button>
-              <el-button v-if="announcing" @click="handleAbortAnnouncement">
-                {{ $t("people.notifyWhatsAppAbort") }}
-              </el-button>
-              <el-select
-                v-model="retryChannel"
-                class="retry-channel"
-                data-testid="people-retry-channel"
-                :aria-label="$t('people.retryChannel')"
-                :disabled="retrying || announcing"
-              >
-                <el-option
-                  v-for="option in ANNOUNCEMENT_CHANNELS"
-                  :key="option"
-                  :label="$t(`people.lastSendChannel.${option}`)"
-                  :value="option"
-                />
-              </el-select>
-              <el-button
-                type="default"
-                :disabled="
-                  retrying ||
-                  announcing ||
-                  (retryChannel === 'whatsapp' && notifyingWhatsApp)
-                "
-                :loading="retrying"
-                @click="handleRetryFailed"
-              >
-                {{ $t("people.retryFailed") }}
-              </el-button>
+                <el-select
+                  v-model="retryChannel"
+                  class="retry-channel"
+                  data-testid="people-retry-channel"
+                  :aria-label="$t('people.retryChannel')"
+                  :disabled="retrying || announcing"
+                >
+                  <el-option
+                    v-for="option in ANNOUNCEMENT_CHANNELS"
+                    :key="option"
+                    :label="$t(`people.lastSendChannel.${option}`)"
+                    :value="option"
+                  />
+                </el-select>
+                <el-button
+                  type="default"
+                  :disabled="
+                    retrying ||
+                    announcing ||
+                    (retryChannel === 'whatsapp' && notifyingWhatsApp)
+                  "
+                  :loading="retrying"
+                  @click="handleRetryFailed"
+                >
+                  {{ $t("people.retryFailed") }}
+                </el-button>
+              </span>
               <span v-if="selectedGuids.length" class="selected-count">
                 {{
                   $t("people.selectedCount", { count: selectedGuids.length })
@@ -923,6 +938,19 @@ async function handleDeleteAllPeople() {
     flex: 1 1 auto;
     max-width: 100%;
     min-width: 0;
+  }
+
+  .people-toolbar__group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+  }
+
+  /* Channel and Retry stay one unit so the dropdown is not left on its own line. */
+  .people-toolbar__retry {
+    flex-wrap: nowrap;
   }
 
   .people-danger-menu {

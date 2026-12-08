@@ -133,6 +133,7 @@ function formatDateTime(date: string | Date) {
         <ReconciliationReportPanel
           v-if="countBlocked && reconciliation"
           :report="reconciliation"
+          :election-guid="electionGuid"
         />
 
         <el-alert

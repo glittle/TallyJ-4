@@ -189,6 +189,11 @@
     "s": "source",
     "w": "2026-09-23T17:47:03Z"
   },
+  "tally.reconciliation.frontDeskMismatchHint": {
+    "t": "Check voters in at Front Desk, or review the ballot list.",
+    "s": "source",
+    "w": "2026-12-08T04:00:00Z"
+  },
   "tally.reconciliation.kind.FrontDeskVsBallots": {
     "t": "Front Desk vs ballot count",
     "s": "source",

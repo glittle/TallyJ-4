@@ -189,6 +189,11 @@
     "s": "ai",
     "w": "2026-10-15T17:15:00Z"
   },
+  "tally.reconciliation.frontDeskMismatchHint": {
+    "t": "Wähler am Empfang einchecken oder die Stimmzettelliste prüfen.",
+    "s": "ai",
+    "w": "2026-12-08T04:00:00Z"
+  },
   "tally.reconciliation.kind.FrontDeskVsBallots": {
     "t": "Empfang vs. Stimmzettelanzahl",
     "s": "ai",
