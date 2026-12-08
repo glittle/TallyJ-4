@@ -45,7 +45,14 @@ const activeTab: Ref<string> = props.forceBasicTab
 
 // Map tab names to their form fields
 const tabFields: Record<string, string[]> = {
-  basic: ["name", "dateOfElection", "convenor", "electionType", "electionMode"],
+  basic: [
+    "name",
+    "dateOfElection",
+    "convenor",
+    "electionType",
+    "electionMode",
+    "showAsTest",
+  ],
   rules: ["numberToElect", "numberExtra"],
   "voting-methods": ["customMethods", "votingMethods"],
   "online-voting": [
@@ -62,7 +69,6 @@ const tabFields: Record<string, string[]> = {
   ],
   "display-privacy": [
     "showFullReport",
-    "showAsTest",
     "hidePreBallotPages",
     "maskVotingMethod",
   ],
@@ -220,6 +226,13 @@ const listModeBlocksOnlineSubmit = computed(() => {
         <span v-if="hasBallotsEntered" class="locked-hint">{{
           $t("elections.form.lockedByBallots")
         }}</span>
+      </el-form-item>
+
+      <el-form-item :label="$t('elections.form.showAsTest')">
+        <el-switch
+          v-model="model.showAsTest"
+          data-testid="election-show-as-test"
+        />
       </el-form-item>
     </el-tab-pane>
 
@@ -486,10 +499,6 @@ const listModeBlocksOnlineSubmit = computed(() => {
     >
       <el-form-item :label="$t('elections.form.showFullReport')">
         <el-switch v-model="model.showFullReport" />
-      </el-form-item>
-
-      <el-form-item :label="$t('elections.form.showAsTest')">
-        <el-switch v-model="model.showAsTest" />
       </el-form-item>
 
       <el-form-item :label="$t('elections.form.hidePreBallotPages')">

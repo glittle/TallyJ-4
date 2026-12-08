@@ -428,6 +428,36 @@ public class FrontDeskService : IFrontDeskService
                     .Status);
     }
 
+    /// <summary>
+    /// Location the monitor uses for per-location registered and turnout.
+    /// Only paper locations count: type code null or Manual. Online and
+    /// Imported are reserved, identified by type, never by name. A paper
+    /// guid from this election wins. Otherwise the only paper location is
+    /// used. Several paper locations and no selection stay unset.
+    /// </summary>
+    private async Task<Guid?> ResolveCheckInLocationAsync(Guid electionGuid, Guid? requested)
+    {
+        var locationGuids = await _context.Locations
+            .AsNoTracking()
+            .Where(l => l.ElectionGuid == electionGuid
+                && (l.LocationTypeCode == null
+                    || l.LocationTypeCode == nameof(LocationType.Manual)))
+            .Select(l => l.LocationGuid)
+            .ToListAsync();
+
+        if (requested.HasValue && locationGuids.Contains(requested.Value))
+        {
+            return requested.Value;
+        }
+
+        if (locationGuids.Count == 1)
+        {
+            return locationGuids[0];
+        }
+
+        return null;
+    }
+
     private async Task<OnlineVotingInfo?> LoadLatestOnlineVotingInfoAsync(Guid electionGuid, Guid personGuid)
     {
         return await _context.OnlineVotingInfos
@@ -482,7 +512,13 @@ public class FrontDeskService : IFrontDeskService
     {
         person.RegistrationTime = DateTimeOffset.UtcNow;
         person.VotingMethod = checkInDto.VotingMethod;
-        person.VotingLocationGuid = checkInDto.VotingLocationGuid;
+        // Monitor registered/turnout is people whose VotingLocationGuid is that
+        // location. The desk selection is that value when it is a paper
+        // location; a one-paper-location election uses that location when the
+        // client does not send one. Online and Imported are not stored.
+        person.VotingLocationGuid = await ResolveCheckInLocationAsync(
+            person.ElectionGuid,
+            checkInDto.VotingLocationGuid);
 
         person.Teller1 = NormalizeTellerName(checkInDto.Teller1);
         person.Teller2 = NormalizeTellerName(checkInDto.Teller2);

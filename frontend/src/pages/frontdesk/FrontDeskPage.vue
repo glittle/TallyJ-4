@@ -15,6 +15,10 @@ import {
   type ActiveTellers,
 } from "@/utils/activeTellerStorage";
 import { frontDeskEmptyMessage } from "@/utils/frontDeskEmptyMessage";
+import {
+  frontDeskCheckInLocations,
+  resolveFrontDeskCheckInLocationGuid,
+} from "@/utils/frontDeskCheckInLocation";
 import { formatNumber } from "@/utils/formatNumber";
 import { formatLocationLabel } from "@/utils/locationDisplay";
 import {
@@ -138,6 +142,26 @@ const envelopeEditValue = ref<number | undefined>(undefined);
 const highlightedPersonGuids = ref(new Set<string>());
 const highlightTimers = new Map<string, number>();
 const rowHighlightVersion = ref(0);
+
+const checkInLocations = computed(() =>
+  frontDeskCheckInLocations(locationStore.sortedLocations),
+);
+
+const selectedCheckInLocationGuid = computed(() => {
+  const selected = locationStore.selectedLocationGuid;
+  return checkInLocations.value.some(
+    (location) => location.locationGuid === selected,
+  )
+    ? selected
+    : null;
+});
+
+const checkInLocationGuid = computed(() =>
+  resolveFrontDeskCheckInLocationGuid(
+    locationStore.locations,
+    locationStore.selectedLocationGuid,
+  ),
+);
 
 const registrationTypes = computed(() =>
   parseFrontDeskCheckInMethods(currentElection.value?.votingMethods, {
@@ -264,6 +288,7 @@ const {
   electionFlags,
   registrationTypes,
   selectedVoter,
+  votingLocationGuid: checkInLocationGuid,
   searchInputRef: searchInputRef as any,
   registrationOverlayRef: registrationOverlayRef as any,
   checkInVoter,
@@ -487,15 +512,12 @@ onUnmounted(async () => {
               @tellers-changed="onTellersChanged"
             />
           </div>
-          <div
-            v-if="locationStore.locations.length > 1"
-            class="toolbar-location"
-          >
+          <div v-if="checkInLocations.length > 1" class="toolbar-location">
             <el-icon class="location-icon" aria-hidden="true">
               <Location />
             </el-icon>
             <el-select
-              :model-value="locationStore.selectedLocationGuid"
+              :model-value="selectedCheckInLocationGuid"
               :placeholder="$t('locations.selectLocation')"
               clearable
               class="location-select"
@@ -503,7 +525,7 @@ onUnmounted(async () => {
               @update:model-value="handleLocationChange"
             >
               <el-option
-                v-for="location in locationStore.sortedLocations"
+                v-for="location in checkInLocations"
                 :key="location.locationGuid"
                 :label="formatLocationLabel($t, location)"
                 :value="location.locationGuid"

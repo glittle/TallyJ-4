@@ -154,6 +154,20 @@ The leftover hole was a Front Desk `DbContext` that had already tracked **Submit
 
 True same-moment `Task.WhenAll` of Accept-all + check-in (plus paper entry overlapping Accept-all / Unregister) is `Issue191ConcurrentTellerTests`. That file does not replace the ordered interleavings above.
 
+## Check-in stores the Front Desk location
+
+**Status:** active  
+**Evidence:** confirmed (Glen, issue #505, 2026-12-08)  
+**Revisit when:** per-location registered should mean eligible people by home location rather than where they checked in
+
+The monitor's registered count for a location is people with `CanVote` whose `VotingLocationGuid` is that location. Turnout is ballots at the location divided by that count. Check-in was leaving `VotingLocationGuid` empty, so each location showed 0 registered and 0% turnout.
+
+**Chosen:** On check-in, store the Front Desk's selected location in `VotingLocationGuid` when it is a paper location of this election (`LocationTypeCode` null or `Manual`). Online and Imported are reserved and are not check-in locations; identity is the type code, never the name. When exactly one paper location remains, use that location (the selector lists only paper locations and is hidden). A guid that is not a paper location of this election is ignored. With more than one paper location and none selected, the field stays empty. Unregister still clears it. The monitor columns stay "Registered voters" and "Turnout".
+
+**Rejected alternative:** Relabel the monitor columns. The counts were wrong because check-in never wrote the location.
+
+**Rejected alternative:** Count every `Location` row, including Online and Imported. Rejected — enabling online voting adds an Online row, so a one-room election would look like two locations and an unselected check-in would stay empty. A stored Front Desk selection can also be the Online row from another page. Teller paper ballots are already refused at both reserved types.
+
 ## Front Desk SMS column is the phone P-row hint
 
 **Status:** active  

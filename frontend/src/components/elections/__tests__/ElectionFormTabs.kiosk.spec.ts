@@ -172,6 +172,34 @@ describe("ElectionFormTabs list-mode shortfall", () => {
   });
 });
 
+describe("ElectionFormTabs Test Election switch", () => {
+  it("labels it Test Election on the Basic tab and not under Display & Privacy", async () => {
+    const model = reactive<UpdateElectionDto>({
+      name: "Setup",
+      showAsTest: false,
+    });
+    const wrapper = mount(ElectionFormTabs, {
+      props: {
+        modelValue: model,
+        availableElections: [],
+        forceBasicTab: true,
+      },
+      global: { plugins: [i18n, ElementPlus] },
+    });
+
+    const basic = wrapper.get("#pane-basic");
+    expect(basic.text()).toContain("Test Election");
+    expect(basic.text()).not.toContain("Show as Test");
+
+    const privacy = wrapper.get("#pane-display-privacy");
+    expect(privacy.text()).not.toContain("Test Election");
+    expect(privacy.text()).not.toContain("Show as Test");
+
+    await basic.get("[data-testid='election-show-as-test']").trigger("click");
+    expect(model.showAsTest).toBe(true);
+  });
+});
+
 describe("ElectionFormTabs linked election count", () => {
   it("prints the translated count once", () => {
     const model = reactive<UpdateElectionDto>({ name: "Setup" });

@@ -43,6 +43,13 @@ export type UseFrontDeskRegistrationOptions = {
     focus?: () => void;
     querySelector?: (selector: string) => Element | null;
   } | null>;
+  /**
+   * Location to store on the voter: the desk's selection, or the only
+   * location when the selector is hidden.
+   */
+  votingLocationGuid?:
+    | Ref<string | undefined>
+    | ComputedRef<string | undefined>;
   checkInVoter: (
     guid: string,
     dto: {
@@ -327,8 +334,9 @@ export function useFrontDeskRegistration(
       (dialogButton) => dialogButton.value === value,
     );
     if (button) {
-      void handleButtonClick(button);
+      return handleButtonClick(button);
     }
+    return Promise.resolve();
   }
 
   async function confirmCheckIn(votingMethod: string) {
@@ -374,7 +382,7 @@ export function useFrontDeskRegistration(
         personGuid,
         votingMethod,
         ...getActiveTellerPayload(),
-        votingLocationGuid: undefined,
+        votingLocationGuid: options.votingLocationGuid?.value,
       });
     } catch (err: unknown) {
       pendingVotingMethod.value = null;
