@@ -94,6 +94,7 @@ describe("report location labels", () => {
   it("translates Online and Imported on Ballots Summary", () => {
     const report: BallotsSummaryReport = {
       electionName: "Unit",
+      hasMultipleLocations: true,
       ballots: [onlineKey, importedKey, "Hall"].map((location, index) => ({
         ballotCode: `A${index + 1}`,
         location,

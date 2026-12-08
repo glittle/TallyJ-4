@@ -728,6 +728,31 @@ public class ReportServiceTests : ServiceTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetBallotsSummary_SingleLocation_ClearsLocationAndHidesColumn()
+    {
+        var loc = await AddLocation("Main Hall");
+        await AddBallot(loc.LocationGuid, teller1: "Alice");
+
+        var report = await _service.GetBallotsSummaryAsync(_electionGuid);
+
+        Assert.False(report.HasMultipleLocations);
+        Assert.Equal("", report.Ballots[0].Location);
+    }
+
+    [Fact]
+    public async Task GetBallotsSummary_MultipleLocations_FillsLocationName()
+    {
+        var main = await AddLocation("Main Hall");
+        await AddLocation("Side Hall");
+        await AddBallot(main.LocationGuid, teller1: "Alice");
+
+        var report = await _service.GetBallotsSummaryAsync(_electionGuid);
+
+        Assert.True(report.HasMultipleLocations);
+        Assert.Equal("Main Hall", report.Ballots[0].Location);
+    }
+
+    [Fact]
     public async Task GetBallotsSummary_SpoiledBallot_ZeroSpoiledVoteCount()
     {
         var loc = await AddLocation("Hall");

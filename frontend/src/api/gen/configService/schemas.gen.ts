@@ -5525,6 +5525,9 @@ export const Reports_BallotsSummaryReportDtoSchema = {
             format: 'date-time',
             nullable: true
         },
+        hasMultipleLocations: {
+            type: 'boolean'
+        },
         ballots: {
             type: 'array',
             items: {

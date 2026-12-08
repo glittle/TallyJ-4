@@ -148,6 +148,8 @@ export interface DuplicateGroup {
 export interface BallotsSummaryReport {
   electionName: string;
   dateOfElection?: string;
+  /** False when the election has one location. The Location column is hidden then. */
+  hasMultipleLocations: boolean;
   ballots: BallotSummaryItem[];
 }
 

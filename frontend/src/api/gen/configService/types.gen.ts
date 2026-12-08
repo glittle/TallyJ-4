@@ -1634,6 +1634,7 @@ export type ReportsBallotsSameReportDto = {
 export type ReportsBallotsSummaryReportDto = {
     electionName?: string | null;
     dateOfElection?: Date | null;
+    hasMultipleLocations?: boolean;
     ballots?: Array<ReportsBallotSummaryItemDto> | null;
 };
 

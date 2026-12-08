@@ -240,6 +240,74 @@ public class ReportDownloadAllTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task GetAllReportsZip_SingleLocation_BallotsSummaryOmitsLocationColumn()
+    {
+        SeedElection();
+        var locationGuid = Guid.NewGuid();
+        Context.Locations.Add(new Location
+        {
+            ElectionGuid = _electionGuid,
+            LocationGuid = locationGuid,
+            Name = "Main Hall"
+        });
+        Context.Ballots.Add(new Ballot
+        {
+            LocationGuid = locationGuid,
+            BallotGuid = Guid.NewGuid(),
+            StatusCode = Backend.Enumerations.BallotStatus.Ok,
+            ComputerCode = "A",
+            BallotNumAtComputer = 1,
+            BallotCode = "A1",
+            Teller1 = "Alice",
+            RowVersion = new byte[8]
+        });
+        await Context.SaveChangesAsync();
+
+        var csv = await ReadZipEntryAsync("BallotsSummary.csv");
+
+        Assert.Contains("Ballot,Status,Spoiled votes,Teller 1,Teller 2", csv);
+        Assert.DoesNotContain("Location", csv);
+        Assert.DoesNotContain("Main Hall", csv);
+        Assert.Contains("A1,Ok,0,Alice,", csv);
+    }
+
+    [Fact]
+    public async Task GetAllReportsZip_MultipleLocations_BallotsSummaryIncludesLocation()
+    {
+        SeedElection();
+        var mainGuid = Guid.NewGuid();
+        Context.Locations.Add(new Location
+        {
+            ElectionGuid = _electionGuid,
+            LocationGuid = mainGuid,
+            Name = "Main Hall"
+        });
+        Context.Locations.Add(new Location
+        {
+            ElectionGuid = _electionGuid,
+            LocationGuid = Guid.NewGuid(),
+            Name = "Side Hall"
+        });
+        Context.Ballots.Add(new Ballot
+        {
+            LocationGuid = mainGuid,
+            BallotGuid = Guid.NewGuid(),
+            StatusCode = Backend.Enumerations.BallotStatus.Ok,
+            ComputerCode = "A",
+            BallotNumAtComputer = 1,
+            BallotCode = "A1",
+            Teller1 = "Alice",
+            RowVersion = new byte[8]
+        });
+        await Context.SaveChangesAsync();
+
+        var csv = await ReadZipEntryAsync("BallotsSummary.csv");
+
+        Assert.Contains("Ballot,Location,Status,Spoiled votes,Teller 1,Teller 2", csv);
+        Assert.Contains("A1,Main Hall,Ok,0,Alice,", csv);
+    }
+
+    [Fact]
     public async Task GetReportByCode_Unknown_Throws()
     {
         SeedElection();
@@ -247,6 +315,16 @@ public class ReportDownloadAllTests : ServiceTestBase
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             _service.GetReportByCodeAsync(_electionGuid, "NotAReport"));
+    }
+
+    private async Task<string> ReadZipEntryAsync(string entryName)
+    {
+        var (zipBytes, _) = await _service.GetAllReportsZipAsync(_electionGuid);
+        using var zip = new ZipArchive(new MemoryStream(zipBytes), ZipArchiveMode.Read);
+        var entry = zip.GetEntry(entryName);
+        Assert.NotNull(entry);
+        using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+        return await reader.ReadToEndAsync();
     }
 
     private void SeedElection(string? customMethods = null)
