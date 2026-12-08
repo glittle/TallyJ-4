@@ -113,10 +113,11 @@ A small custom `IStringLocalizer` stack reads `{ResourcesPath}/{culture}/*.json`
 ```json
 "Localization": {
   "ResourcesPath": "../frontend/src/locales",
-  "DefaultCulture": "en",
-  "SupportedCultures": [ "en", "fr", "es" ]
+  "DefaultCulture": "en"
 }
 ```
+
+Leave `SupportedCultures` empty. TallyJ then uses every culture folder in the catalog, so `Accept-Language` follows the files that were published. Set the array only when the host should accept a shorter list than the folders on disk.
 
 Wire-up:
 
@@ -127,9 +128,8 @@ Wire-up:
 Notes that matter if you copy this:
 
 - `IStringLocalizer<T>` is a **global catalog**. The type argument is unused (not per-class `.resx`).
-- Missing key: return the key, `ResourceNotFound = true`.
-- **Set `SupportedCultures`.** If you leave it empty, ASP.NET Core will ignore `Accept-Language` and stay on the default culture. TallyJ’s checked-in `appsettings.json` currently leaves this empty; do not copy that part.
-- Implement **English fallback** in the provider (try `en` if the requested culture has no key). TallyJ’s comment claims this; the code does not. Copy the comment as a requirement, not the gap.
+- Missing key: try the default culture, then return the key with `ResourceNotFound = true`. TallyJ does that in `JsonLocalizationProvider`, so a Persian request for a key that exists only in English returns the English text instead of the key.
+- An empty `SupportedCultures` list is intentional. `SupportedCultureResolver` fills it from the catalog folders before `UseRequestLocalization`. A non-empty list is used as given and is not replaced by the folders.
 - The API host must **actually have that folder**. TallyJ copies it on `dotnet publish` to `locales/<lang>/` and does not copy it into the build output, so `dotnet run` keeps reading the dev tree. A relative `../frontend/src/locales` works on a laptop; it will not exist in a published API zip unless that copy step is there.
 
 Root `locales/common.json` (language names, feature flags) is frontend-only. The backend only reads `{lang}/*.json`.
@@ -175,7 +175,7 @@ For a new .NET  + Vue repo:
 
 1. `frontend/src/locales/en/*.json` — flat dotted keys, rich `{ t, s, w }` leaves, one file per area.
 2. Vue: `flatToNested` → `createI18n`, fallback `en`, `Accept-Language` on the API client.
-3. C#: `JsonStringLocalizer` reading `Localization:ResourcesPath`, `UseRequestLocalization`, **non-empty `SupportedCultures`**, English fallback on miss.
+3. C#: `JsonStringLocalizer` reading `Localization:ResourcesPath`, `UseRequestLocalization`. An empty `SupportedCultures` list discovers the catalog folders. A missing key falls back to the default culture, then to the key.
 4. Two call patterns: lookup vs return-the-key. Default to return-the-key for UI.
 5. Unparameterized strings if both sides translate the same key.
 6. `validate:i18n` with English as the reference: missing translations are a non-failing count, and keys absent from English fail.
