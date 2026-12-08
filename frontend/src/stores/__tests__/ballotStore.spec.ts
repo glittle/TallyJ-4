@@ -18,6 +18,7 @@ vi.mock("@/services/ballotService", () => ({
 vi.mock("@/services/voteService", () => ({
   voteService: {
     create: vi.fn(),
+    update: vi.fn(),
     delete: vi.fn(),
     reorder: vi.fn(),
     getByBallot: vi.fn(),
@@ -293,6 +294,40 @@ describe("useBallotStore deleteVote", () => {
     expect(store.currentBallot?.votes).toHaveLength(1);
     expect(store.currentBallot?.votes[0].personFullName).toBe("Alice");
     expect(store.currentBallot?.voteCount).toBe(1);
+  });
+
+  it("counts a name-not-in-list row in the open ballot when vote positions still include it", async () => {
+    const store = useBallotStore();
+    const namedVotes = [
+      createVote(1, 1, "Alice"),
+      createVote(2, 2, "Bob"),
+      createVote(3, 3, "Carol"),
+    ];
+    // The loaded rows dropped the name-not-in-list vote. The server positions
+    // still include that row, which is the count the ballot list uses.
+    store.currentBallot = createBallot(namedVotes);
+    store.ballots = [toBallotSummary(store.currentBallot)];
+
+    vi.mocked(voteService.update).mockResolvedValue({
+      ballotStatusCode: "TooFew",
+      vote: createVote(1, 1, "Alice"),
+      votePositions: [
+        { rowId: 1, positionOnBallot: 1 },
+        { rowId: 2, positionOnBallot: 2 },
+        { rowId: 3, positionOnBallot: 3 },
+        { rowId: 99, positionOnBallot: 4 },
+      ],
+    });
+
+    await store.updateVote(1, {
+      ballotGuid: "ballot-1",
+      positionOnBallot: 1,
+      personGuid: "person-1",
+    });
+
+    expect(store.ballots[0].voteCount).toBe(4);
+    expect(store.currentBallot?.voteCount).toBe(4);
+    expect(store.currentBallot?.statusCode).toBe("TooFew");
   });
 });
 
