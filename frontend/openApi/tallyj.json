@@ -8965,6 +8965,35 @@
         }
       }
     },
+    "/api/version": {
+      "get": {
+        "tags": [
+          "Version"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePublic_VersionInfoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePublic_VersionInfoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePublic_VersionInfoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Votes/{ballotGuid}/getVotesByBallot": {
       "get": {
         "tags": [
@@ -10166,6 +10195,29 @@
           },
           "data": {
             "$ref": "#/components/schemas/Public_PublicHomeDto"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApiResponsePublic_VersionInfoDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Public_VersionInfoDto"
           },
           "message": {
             "type": "string",
@@ -14273,6 +14325,32 @@
         },
         "additionalProperties": false
       },
+      "Public_VersionInfoDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "nullable": true
+          },
+          "commit": {
+            "type": "string",
+            "nullable": true
+          },
+          "buildTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "backendBuildNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "frontendBuildNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "Reports_AlignmentRowDto": {
         "type": "object",
         "properties": {
@@ -17474,6 +17552,9 @@
     },
     {
       "name": "Tellers"
+    },
+    {
+      "name": "Version"
     },
     {
       "name": "Votes"

@@ -5,7 +5,7 @@ namespace Backend.Services;
 /// <summary>
 /// When this process started, and whether SQL migrate/seed has finished.
 /// The host listens before that work. Until <see cref="MarkReady"/>, routes that
-/// need the database answer 503. Sign-in capabilities and the health probe do not.
+/// need the database answer 503. Sign-in capabilities, /api/version, and the health probe do not.
 /// </summary>
 public sealed class StartupReadiness
 {

@@ -3,6 +3,7 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { createRouter, createWebHistory } from "vue-router";
 import { createTestingPinia } from "@pinia/testing";
 import AppSidebar from "./AppSidebar.vue";
+import { getBuildDate, getBuildDateBadi } from "./version";
 import { i18n } from "../test/setup";
 import type { ElectionDto } from "@/types";
 
@@ -131,6 +132,20 @@ describe("AppSidebar election nav", () => {
     expect(menu.exists()).toBe(true);
     expect(menu.attributes("data-guest")).toBe("false");
     expect(menu.attributes("data-stage")).toBe("ProcessingBallots");
+  });
+
+  it("shows the build date from the stamped build time", async () => {
+    const wrapper = await mountSidebar({
+      guest: false,
+      stage: "GatheringBallots",
+    });
+
+    expect(wrapper.get(".version-tooltip").attributes("title")).toBe(
+      `${getBuildDate()} / ${getBuildDateBadi()}`,
+    );
+    expect(wrapper.get(".version-tooltip").attributes("title")).toContain(
+      "June 29, 2026",
+    );
   });
 
   it("passes Finalized to the guest menu after the election is locked", async () => {

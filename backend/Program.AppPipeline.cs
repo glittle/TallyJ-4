@@ -22,8 +22,9 @@ public static class ProgramAppPipeline
     {
         // Listen before SQL migrate/seed and the startup webhook. Those run in
         // DatabaseStartupService after Kestrel accepts connections. Until they finish,
-        // routes that need the database return 503. Sign-in capabilities and
-        // /api/Public/health stay up, so a cold start is not an empty platform 500.
+        // routes that need the database return 503. Sign-in capabilities,
+        // /api/Public/health, and /api/version stay up, so a cold start is not
+        // an empty platform 500 and a deploy can still be identified.
         var readiness = app.Services.GetRequiredService<StartupReadiness>();
         var migrateOnStartup = !skipDatabase && configuration.GetValue("Database:MigrateOnStartup", false);
         var seedOnStartup = !skipDatabase && configuration.GetValue("Database:SeedOnStartup", false);

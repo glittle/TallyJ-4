@@ -98,7 +98,7 @@ The rewrite (`frontend/scripts/set-og-origin.mjs`) changes `og:url`, `og:image`,
 **Source:** issue #452 (empty HTTP 500 on `/api/auth/sign-in-capabilities` for about 1–2 minutes after each UAT deploy, while `/` and static assets could still be 200)  
 **Revisit when:** UAT leaves App Service, startup migrate moves out of the process, or a deployment slot takes traffic only after swap
 
-The process accepts connections before SQL migrate/seed and before the startup webhook. `DatabaseStartupService` does that work after listen, then marks `StartupReadiness`. Until then, routes that need the database return 503 with `Retry-After: 5`. `GET /api/auth/sign-in-capabilities` and static files / the SPA shell do not wait. `GET /api/Public/health` is 503 with `data.startedAt` while SQL startup is running and 200 when it has finished. `waitSeconds` (capped at 180) holds that probe open only when the caller is loopback; IIS warmup uses it. A public caller is answered immediately. The health path is excluded from HTTPS redirection so a probe that arrives as HTTP is not a redirect. The startup webhook is sent only after ready, with a 5-second cap. `HttpClient`'s default timeout is 100 seconds, and that call used to run before `RunAsync`.
+The process accepts connections before SQL migrate/seed and before the startup webhook. `DatabaseStartupService` does that work after listen, then marks `StartupReadiness`. Until then, routes that need the database return 503 with `Retry-After: 5`. `GET /api/auth/sign-in-capabilities`, `GET /api/version`, and static files / the SPA shell do not wait. `GET /api/Public/health` is 503 with `data.startedAt` while SQL startup is running and 200 when it has finished. `waitSeconds` (capped at 180) holds that probe open only when the caller is loopback; IIS warmup uses it. A public caller is answered immediately. The health path is excluded from HTTPS redirection so a probe that arrives as HTTP is not a redirect. The startup webhook is sent only after ready, with a 5-second cap. `HttpClient`'s default timeout is 100 seconds, and that call used to run before `RunAsync`.
 
 A failed migration leaves the process up and not ready (health stays 503). An exception that escapes `BackgroundService.ExecuteAsync` stops the host, which brings back the empty platform 500, so the failure is logged and swallowed.
 
@@ -113,6 +113,27 @@ The UAT deploy records `startedAt` before zip deploy and, after upload, waits un
 **Rejected alternative:** add a deployment slot and swap after warmup. That would hide the post-deploy window from users. UAT has no slot, and this change does not create one.
 
 **Rejected alternative:** publish ReadyToRun from the Windows build agent. That image would be Windows, and UAT runs Linux.
+
+## Build identity is a CI stamp, not version.json's date
+
+**Status:** active  
+**Evidence:** confirmed  
+**Source:** issue #412 item 3  
+**Revisit when:** the two Azure pipelines are replaced by one build, or the sidebar stops showing a build date
+
+`GET /api/version` is anonymous and returns only the product version, commit, UTC build time, and the backend and frontend build numbers. It does not read configuration. The product version stays in `version.json`. Commit, build time, and build numbers come from `build-info.json`, which each pipeline stamps from `Build.SourceVersion` and `Build.BuildNumber` before it packages that half. A local run that was not stamped returns `unknown`.
+
+The backend publish carries the backend stamp next to `Backend.dll`. The frontend stamp is also written to `frontend/public/build-info.json`, which lands in `wwwroot`. The API prefers the backend file and fills `frontendBuildNumber` from `wwwroot` when that copy has one. The two pipelines do not share a build number or a clock.
+
+The sidebar formats that same `buildTime` in the viewer's local timezone. `version.json`'s `buildDate` is a calendar day (`2026-06-29`). `new Date("2026-06-29")` is UTC midnight, so timezones west of UTC showed June 28. A date-only value is formatted as that calendar day. When CI has stamped an instant, that instant is what the sidebar shows.
+
+**Reason:** a deployed build has to be identifiable from outside without opening the app, including while SQL startup is still running. The hand-maintained date in `version.json` does not change when CI builds, and treating it as UTC midnight shifts the sidebar date.
+
+**Rejected alternative:** return the configuration root from the version endpoint. That would publish secrets.
+
+**Rejected alternative:** one build number for both halves. The backend and frontend pipelines each have their own `Build.BuildNumber`.
+
+**Rejected alternative:** keep parsing `version.json`'s date as UTC midnight and only change the file in git when someone remembers to. The sidebar date would stay stale and would still shift west of UTC.
 
 ### Practical layout (where to look)
 

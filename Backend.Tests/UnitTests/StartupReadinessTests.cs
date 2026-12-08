@@ -37,6 +37,11 @@ public class StartupReadinessTests
         await middleware.InvokeAsync(health);
         Assert.Equal(StatusCodes.Status200OK, health.Response.StatusCode);
 
+        var version = Context("/api/version");
+        await middleware.InvokeAsync(version);
+        Assert.Equal(StatusCodes.Status200OK, version.Response.StatusCode);
+        Assert.True(version.Items.ContainsKey("called"));
+
         var postProbe = Context("/api/Public/health", HttpMethods.Post);
         await middleware.InvokeAsync(postProbe);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, postProbe.Response.StatusCode);
@@ -54,6 +59,29 @@ public class StartupReadinessTests
         await middleware.InvokeAsync(after);
         Assert.Equal(StatusCodes.Status200OK, after.Response.StatusCode);
         Assert.True(after.Items.ContainsKey("called"));
+    }
+
+    [Fact]
+    public async Task Version_IsServedWhileDatabaseStartupIsStillRunning()
+    {
+        var readiness = new StartupReadiness();
+        var middleware = new StartupReadinessMiddleware(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            context.Items["called"] = true;
+            return Task.CompletedTask;
+        }, readiness);
+
+        var version = Context("/api/Version");
+        await middleware.InvokeAsync(version);
+        Assert.Equal(StatusCodes.Status200OK, version.Response.StatusCode);
+        Assert.True(version.Items.ContainsKey("called"));
+        Assert.False(readiness.IsReady);
+
+        var post = Context("/api/version", HttpMethods.Post);
+        await middleware.InvokeAsync(post);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, post.Response.StatusCode);
+        Assert.False(post.Items.ContainsKey("called"));
     }
 
     [Fact]

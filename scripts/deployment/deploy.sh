@@ -23,16 +23,21 @@ else
 fi
 
 # The published app serves static files from wwwroot next to Backend.dll.
-if [ "$ENVIRONMENT" = "uat" ]; then
-    FRONTEND_BUILD_SCRIPT="build-uat"
-else
-    FRONTEND_BUILD_SCRIPT="build-production"
-fi
+# The frontend has one build script. UAT then rewrites Open Graph URLs in dist.
 WWWROOT_FOLDER="wwwroot"
+
+if [ -z "${BUILD_SOURCEVERSION:-}" ]; then
+    BUILD_SOURCEVERSION="$(git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+    export BUILD_SOURCEVERSION
+fi
+if [ -z "${BUILD_BUILDNUMBER:-}" ]; then
+    export BUILD_BUILDNUMBER="manual"
+fi
 
 # Step 1: Build Backend
 echo ""
 echo "Step 1: Building Backend..."
+node "$PROJECT_ROOT/scripts/deployment/stamp-build-info.mjs" backend
 cd "$PROJECT_ROOT/backend"
 dotnet restore
 dotnet build --configuration Release
@@ -44,8 +49,15 @@ echo ""
 echo "Step 2: Building Frontend..."
 cd "$PROJECT_ROOT/frontend"
 npm ci
-npm run $FRONTEND_BUILD_SCRIPT
-echo "✓ Frontend build complete ($FRONTEND_BUILD_SCRIPT)"
+node "$PROJECT_ROOT/scripts/deployment/stamp-build-info.mjs" frontend
+npm run build
+if [ "$ENVIRONMENT" = "uat" ]; then
+    # index.html pins Open Graph URLs at the production origin. UAT crawlers
+    # must fetch the card from the UAT host. Production builds stay as built.
+    node scripts/set-og-origin.mjs https://uat.v4.tallyj.com dist/index.html
+    echo "✓ Open Graph origin set to https://uat.v4.tallyj.com"
+fi
+echo "✓ Frontend build complete"
 
 # Step 3: Copy frontend dist into backend publish output
 # The backend serves static files from wwwroot next to Backend.dll.
