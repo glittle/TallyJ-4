@@ -502,19 +502,39 @@ public class OwnerReviewService : IOwnerReviewService
         return electionIds.Where(id => !shared.Contains(id)).ToList();
     }
 
+    /// <summary>
+    /// Signup time is the earliest AccountCreated row. Accounts created before that
+    /// event was written for IdP sign-in fall back to the earliest OAuthLoginSuccess.
+    /// </summary>
+    private async Task<DateTimeOffset?> SignedUpAtAsync(string userId, CancellationToken cancellationToken)
+    {
+        var created = await FirstAuditTimestampAsync(userId, SecurityEventType.AccountCreated, cancellationToken);
+        if (created != null)
+        {
+            return created;
+        }
+
+        return await FirstAuditTimestampAsync(userId, SecurityEventType.OAuthLoginSuccess, cancellationToken);
+    }
+
+    private Task<DateTimeOffset?> FirstAuditTimestampAsync(
+        string userId,
+        SecurityEventType eventType,
+        CancellationToken cancellationToken)
+    {
+        return _context.SecurityAuditLogs.AsNoTracking()
+            .Where(log => log.UserId == userId && log.EventType == eventType)
+            .OrderBy(log => log.Timestamp)
+            .Select(log => (DateTimeOffset?)log.Timestamp)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     private async Task<OwnerReviewDetailDto> BuildDetailAsync(
         AppUser user,
         OwnerSendControl row,
         CancellationToken cancellationToken)
     {
-        var signedUp = await _context.SecurityAuditLogs.AsNoTracking()
-            .Where(log =>
-                log.UserId == user.Id
-                && (log.EventType == SecurityEventType.AccountCreated
-                    || log.EventType == SecurityEventType.OAuthLoginSuccess))
-            .OrderBy(log => log.Timestamp)
-            .Select(log => (DateTimeOffset?)log.Timestamp)
-            .FirstOrDefaultAsync(cancellationToken);
+        var signedUp = await SignedUpAtAsync(user.Id, cancellationToken);
 
         var detail = new OwnerReviewDetailDto
         {

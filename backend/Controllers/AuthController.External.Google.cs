@@ -113,8 +113,7 @@ public partial class AuthController
 
             var principal = authenticateResult.Principal!;
 
-            _logger.LogInformation("Google callback: External auth succeeded, principal: {Principal}",
-                principal.Identity?.Name ?? "null");
+            _logger.LogInformation("Google callback: external authentication succeeded");
 
             // Extract return URL and redirect from authentication properties
             if (authenticateResult.Properties?.Items.TryGetValue("returnUrl", out var returnUrlValue) == true)
@@ -153,13 +152,13 @@ public partial class AuthController
                 displayName,
                 clientIp,
                 userAgent,
-                $"Google OAuth login successful for user {email}"
+                "Google OAuth login successful"
             );
 
             // Clean up the external authentication cookie
             await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
 
-            _logger.LogInformation("Google callback: Successfully authenticated user {Email}, redirecting to {Url}", email, redirectUrl);
+            _logger.LogInformation("Google callback: authenticated user {UserId}", user.Id);
             return Redirect(redirectUrl);
         }
         catch (Exception ex)
@@ -250,7 +249,7 @@ public partial class AuthController
                 displayName,
                 clientIp,
                 userAgent,
-                $"Google One Tap login successful for user {email}"
+                "Google One Tap login successful"
             );
 
             return Ok(new AuthResponse
@@ -265,7 +264,7 @@ public partial class AuthController
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogError(ex, "Google One Tap: Error processing user {Email}", email);
+            _logger.LogError(ex, "Google One Tap: error processing user");
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -300,20 +299,22 @@ public partial class AuthController
             var createResult = await _userManager.CreateAsync(user);
             if (!createResult.Succeeded)
             {
-                _logger.LogError("Failed to create user {Email}: {Errors}",
-                    email, string.Join(", ", createResult.Errors.Select(e => e.Description)));
+                _logger.LogError("Failed to create {Provider} user: {Errors}",
+                    provider, string.Join(", ", createResult.Errors.Select(e => e.Code)));
                 throw new InvalidOperationException("Failed to create user account.");
             }
+
+            isNewUser = true;
+            await LogIdpAccountCreatedAsync(user, provider, clientIp, userAgent);
 
             var roleResult = await _userManager.AddToRoleAsync(user, "Officer");
             if (!roleResult.Succeeded)
             {
-                _logger.LogWarning("Failed to assign Officer role to user {Email}: {Errors}",
-                    email, string.Join(", ", roleResult.Errors.Select(e => e.Description)));
+                _logger.LogWarning("Failed to assign Officer role to user {UserId}: {Errors}",
+                    user.Id, string.Join(", ", roleResult.Errors.Select(e => e.Code)));
             }
 
-            _logger.LogInformation("Created new user {Email} with {Provider} authentication", email, provider);
-            isNewUser = true;
+            _logger.LogInformation("Created new user {UserId} with {Provider} authentication", user.Id, provider);
         }
         else
         {
@@ -330,8 +331,8 @@ public partial class AuthController
             var addLoginResult = await _userManager.AddLoginAsync(user, new UserLoginInfo(provider, providerKey, provider));
             if (!addLoginResult.Succeeded)
             {
-                _logger.LogWarning("Failed to add {Provider} login to user {Email}: {Errors}",
-                    provider, email, string.Join(", ", addLoginResult.Errors.Select(e => e.Description)));
+                _logger.LogWarning("Failed to add {Provider} login to user {UserId}: {Errors}",
+                    provider, user.Id, string.Join(", ", addLoginResult.Errors.Select(e => e.Code)));
             }
 
             var methods = string.IsNullOrEmpty(user.AuthMethod) ? new List<string>() : new List<string>(user.AuthMethod.Split(','));
@@ -406,20 +407,22 @@ public partial class AuthController
             var createResult = await _userManager.CreateAsync(user);
             if (!createResult.Succeeded)
             {
-                _logger.LogError("Failed to create user {Email}: {Errors}",
-                    email, string.Join(", ", createResult.Errors.Select(e => e.Description)));
+                _logger.LogError("Failed to create Google user: {Errors}",
+                    string.Join(", ", createResult.Errors.Select(e => e.Code)));
                 throw new InvalidOperationException("Failed to create user account.");
             }
+
+            isNewUser = true;
+            await LogIdpAccountCreatedAsync(user, "Google", clientIp, userAgent);
 
             var roleResult = await _userManager.AddToRoleAsync(user, "Officer");
             if (!roleResult.Succeeded)
             {
-                _logger.LogWarning("Failed to assign Officer role to user {Email}: {Errors}",
-                    email, string.Join(", ", roleResult.Errors.Select(e => e.Description)));
+                _logger.LogWarning("Failed to assign Officer role to user {UserId}: {Errors}",
+                    user.Id, string.Join(", ", roleResult.Errors.Select(e => e.Code)));
             }
 
-            _logger.LogInformation("Created new user {Email} with Google authentication", email);
-            isNewUser = true;
+            _logger.LogInformation("Created new user {UserId} with Google authentication", user.Id);
             await _userManager.AddLoginAsync(user, new UserLoginInfo("Google", googleId, "Google"));
         }
         else
@@ -434,7 +437,7 @@ public partial class AuthController
                 }
                 await _userManager.UpdateAsync(user);
                 await _userManager.AddLoginAsync(user, new UserLoginInfo("Google", googleId, "Google"));
-                _logger.LogInformation("Linked Google account to existing user {Email}", email);
+                _logger.LogInformation("Linked Google account to existing user {UserId}", user.Id);
             }
             else if (!string.IsNullOrEmpty(displayName) && string.IsNullOrEmpty(user.DisplayName))
             {
@@ -479,6 +482,30 @@ public partial class AuthController
         await _remoteLogService.SendLogAsync($"FullTeller login via Google" + (isNewUser ? " (new user)" : ""), user.DisplayName ?? user.Email, null);
 
         return (user, isNewUser);
+    }
+
+    /// <summary>
+    /// Writes one <see cref="SecurityEventType.AccountCreated"/> row for a new IdP account.
+    /// Details name the provider only. <see cref="SecurityAuditService"/> copies Details
+    /// into the application log, so the address stays on the email column.
+    /// </summary>
+    private Task LogIdpAccountCreatedAsync(
+        AppUser user,
+        string provider,
+        string? clientIp,
+        string? userAgent)
+    {
+        return _securityAuditService.LogSecurityEventAsync(new CreateSecurityAuditLogDto
+        {
+            EventType = SecurityEventType.AccountCreated,
+            UserId = user.Id,
+            Email = user.Email,
+            IpAddress = clientIp,
+            UserAgent = userAgent,
+            Details = "Account created via " + provider,
+            IsSuspicious = false,
+            Severity = SecurityEventSeverity.Info
+        });
     }
 
     /// <summary>

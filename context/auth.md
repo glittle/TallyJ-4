@@ -71,6 +71,21 @@ Existing accounts are migrated to Approved, including paid sends. A missing rest
 
 > Superseded 2026-11: open `POST /api/auth/registerAccount` returned `auth.errors.openRegisterDisabled`. See the IdP-first section below for what was true then.
 
+## IdP account creation writes AccountCreated (issue #371 slice 6)
+
+**Status:** active  
+**Evidence:** confirmed  
+**Source:** issue #371  
+**Revisit when:** a new teller sign-in method creates accounts, or older IdP accounts are backfilled with AccountCreated
+
+Google (redirect and One Tap), Telegram, Facebook, and Kakao each write one `AccountCreated` row when that sign-in creates the `AppUser`. A later sign-in on the same account writes none. `Details` is `Account created via {provider}`. It does not include the email, a Telegram id, or a display name. The address stays on the audit row's email column, the same as local registration and the SuperAdmin invite. `SecurityAuditService` copies `Details` into the application log, so an address in `Details` would be logged. The IP stays on the IP column.
+
+The owner review signup time is the earliest `AccountCreated` row for that user. When that row is missing (accounts created before this write), it is the earliest `OAuthLoginSuccess`.
+
+**Rejected alternative:** use whichever of `AccountCreated` and `OAuthLoginSuccess` is earlier. An older login row would hide the create event.
+
+**Rejected alternative:** put the provider and the email address in `Details`. The email is already a column, and `Details` is written to the log.
+
 ## Co-admins are existing officer accounts
 
 **Status:** active  

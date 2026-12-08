@@ -1,3 +1,4 @@
+using Backend;
 using Backend.Authorization;
 using Backend.Context;
 using Backend.DTOs.Security;
@@ -148,6 +149,39 @@ public class OwnerReviewServiceTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task GetDetail_PrefersAccountCreated_AndFallsBackToOAuthLogin()
+    {
+        var createdAt = DateTimeOffset.Parse("2026-04-02T00:00:00Z");
+        var earlierLogin = DateTimeOffset.Parse("2026-01-15T00:00:00Z");
+        Context.SecurityAuditLogs.AddRange(
+            AuditRow(_ownerId, SecurityEventType.OAuthLoginSuccess, earlierLogin),
+            AuditRow(_ownerId, SecurityEventType.AccountCreated, createdAt));
+
+        var legacyId = Guid.NewGuid();
+        var legacyLogin = DateTimeOffset.Parse("2025-08-01T00:00:00Z");
+        Context.Users.Add(new AppUser
+        {
+            Id = legacyId.ToString(),
+            UserName = "legacy@example.com",
+            NormalizedUserName = "LEGACY@EXAMPLE.COM",
+            Email = "legacy@example.com",
+            NormalizedEmail = "LEGACY@EXAMPLE.COM",
+            EmailConfirmed = true,
+            AuthMethod = "Google",
+            SecurityStamp = Guid.NewGuid().ToString()
+        });
+        Context.SecurityAuditLogs.Add(AuditRow(legacyId, SecurityEventType.OAuthLoginSuccess, legacyLogin));
+        await Context.SaveChangesAsync();
+
+        var service = CreateService();
+        var created = await service.GetDetailAsync(_ownerId);
+        Assert.Equal(createdAt, created!.SignedUpAt);
+
+        var legacy = await service.GetDetailAsync(legacyId);
+        Assert.Equal(legacyLogin, legacy!.SignedUpAt);
+    }
+
+    [Fact]
     public async Task Hold_StoresTheNote_AndLeavesTheAccountRestricted()
     {
         var service = CreateService();
@@ -209,6 +243,18 @@ public class OwnerReviewServiceTests : ServiceTestBase
         var remaining = await Context.Elections.Select(election => election.ElectionGuid).ToListAsync();
         Assert.DoesNotContain(_electionId, remaining);
         Assert.Contains(shared, remaining);
+    }
+
+    private static SecurityAuditLog AuditRow(Guid userId, SecurityEventType eventType, DateTimeOffset timestamp)
+    {
+        return new SecurityAuditLog
+        {
+            Timestamp = timestamp,
+            EventType = eventType,
+            UserId = userId.ToString(),
+            Severity = SecurityEventSeverity.Info,
+            IsSuspicious = false
+        };
     }
 
     private OwnerReviewService CreateService()
