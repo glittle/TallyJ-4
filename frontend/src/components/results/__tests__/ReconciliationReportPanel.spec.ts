@@ -21,7 +21,21 @@ const stubs = {
       "<div class='table'><div v-for='row in data' :key='row.kind + (row.personName || \"\")'>{{ row.kind }} {{ row.personName }}</div></div>",
   },
   ElTableColumn: { template: "<span />" },
+  RouterLink: {
+    props: ["to"],
+    template: "<a class='fix-link' :href='to'><slot /></a>",
+  },
 };
+
+function mountPanel(props: {
+  report: CountReconciliationReportDto | null;
+  loading?: boolean;
+}) {
+  return mount(ReconciliationReportPanel, {
+    props: { electionGuid: "election-1", ...props },
+    global: { plugins: [i18n], stubs },
+  });
+}
 
 function report(
   overrides: Partial<CountReconciliationReportDto> = {},
@@ -50,11 +64,8 @@ function report(
 
 describe("ReconciliationReportPanel", () => {
   it("shows the ready banner when counts reconcile", () => {
-    const wrapper = mount(ReconciliationReportPanel, {
-      props: {
-        report: report({ isReconciled: true, mismatches: [] }),
-      },
-      global: { plugins: [i18n], stubs },
+    const wrapper = mountPanel({
+      report: report({ isReconciled: true, mismatches: [] }),
     });
 
     expect(wrapper.find(".alert").text()).toContain(
@@ -64,21 +75,49 @@ describe("ReconciliationReportPanel", () => {
   });
 
   it("lists mismatch kinds and named voters", () => {
-    const wrapper = mount(ReconciliationReportPanel, {
-      props: { report: report() },
-      global: { plugins: [i18n], stubs },
-    });
+    const wrapper = mountPanel({ report: report() });
 
     expect(wrapper.find(".alert").text()).toContain("2");
     expect(wrapper.text()).toContain("Pending online ballot");
     expect(wrapper.text()).toContain("Ada Lovelace");
   });
 
-  it("shows a skeleton while loading", () => {
-    const wrapper = mount(ReconciliationReportPanel, {
-      props: { report: null, loading: true },
-      global: { plugins: [i18n], stubs },
+  it("links a Front Desk vs ballots mismatch to Front Desk and the ballot list", () => {
+    const wrapper = mountPanel({ report: report() });
+
+    const hint = wrapper.get("[data-testid='front-desk-mismatch-hint']");
+    expect(hint.text()).toContain(
+      "Check voters in at Front Desk, or review the ballot list.",
+    );
+    const links = hint
+      .findAll("a.fix-link")
+      .map((link) => link.attributes("href"));
+    expect(links).toEqual([
+      "/elections/election-1/frontdesk",
+      "/elections/election-1/ballots",
+    ]);
+  });
+
+  it("hides the Front Desk hint when that mismatch is absent", () => {
+    const wrapper = mountPanel({
+      report: report({
+        mismatches: [
+          {
+            kind: "PendingOnline",
+            personName: "Ada Lovelace",
+            onlineStatus: "Submitted",
+          },
+        ],
+      }),
     });
+
+    expect(
+      wrapper.find("[data-testid='front-desk-mismatch-hint']").exists(),
+    ).toBe(false);
+  });
+
+  it("shows a skeleton while loading", () => {
+    const wrapper = mountPanel({ report: null, loading: true });
 
     expect(wrapper.find(".skeleton").exists()).toBe(true);
   });

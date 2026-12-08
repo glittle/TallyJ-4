@@ -70,11 +70,20 @@ const tallyProgressMessage = computed(() => {
 });
 
 onMounted(async () => {
+  // The report is a REST read of the route id. It does not need the election
+  // payload or the Analyze hub, so it starts with those instead of after the
+  // hub handshake (that wait was the long skeleton). Calculate itself is the
+  // HTTP call; the hub only streams progress, and joining still runs in
+  // parallel so a later Calculate is usually already subscribed.
+  const reconciliationPromise = resultStore.fetchReconciliation(electionGuid);
   try {
-    await electionStore.fetchElectionById(electionGuid);
-    await resultStore.initializeSignalR();
-    await resultStore.joinTallySession(electionGuid);
-    await resultStore.fetchReconciliation(electionGuid);
+    await Promise.all([
+      electionStore.fetchElectionById(electionGuid),
+      resultStore
+        .initializeSignalR()
+        .then(() => resultStore.joinTallySession(electionGuid)),
+      reconciliationPromise,
+    ]);
     await resultStore.fetchResults(electionGuid);
   } catch (_error) {
     resultStore.clearError();
@@ -162,6 +171,7 @@ function getPreviewSectionType(row: PersonResultDto) {
       <ReconciliationReportPanel
         :report="reconciliation"
         :loading="reconciliationLoading"
+        :election-guid="electionGuid"
       />
 
       <AnalyzeManualCountsPanel

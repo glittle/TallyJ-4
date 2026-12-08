@@ -131,6 +131,8 @@ describe("BallotManagementPage", () => {
           onlineLocationNotAllowed:
             "Cannot start a ballot at the Online location",
           tellerRequired: "Teller is required",
+          keyboardTellerRequired:
+            "Select the teller at keyboard before entering ballots.",
           "statusValue.Ok": "Ok",
         },
         common: {
@@ -362,28 +364,28 @@ describe("BallotManagementPage", () => {
     expect(mockShowErrorMessage).not.toHaveBeenCalled();
   });
 
-  it("does not start a ballot when the main teller is unset and flashes the teller select", async () => {
-    vi.useFakeTimers();
+  it("disables Add Ballot and explains that a keyboard teller is required", async () => {
     localStorage.clear();
     setComputerCode("test-election-guid", "AA");
     const wrapper = mountPage();
     await flushPromises();
 
-    await clickAddBallot(wrapper);
+    const addButton = wrapper
+      .findAll(".el-button")
+      .find((button) => button.text().includes("Add Ballot"));
+    expect(addButton).toBeDefined();
+    expect(addButton!.attributes("disabled")).toBeDefined();
+    expect(addButton!.attributes("title")).toBe(
+      "Select the teller at keyboard before entering ballots.",
+    );
+    expect(wrapper.text()).toContain(
+      "Select the teller at keyboard before entering ballots.",
+    );
 
-    expect(ballotStore.createBallot).not.toHaveBeenCalled();
-    expect(mockShowErrorMessage).toHaveBeenCalledWith("Teller is required");
-    const tellerSelector = wrapper.findComponent({
-      name: "ActiveTellerSelector",
-    });
-    expect(tellerSelector.props("highlightTeller1")).toBe(true);
-
-    vi.advanceTimersByTime(REQUIRED_FIELD_FLASH_MS);
+    await addButton!.trigger("click");
     await flushPromises();
-    expect(tellerSelector.props("highlightTeller1")).toBe(false);
-
-    wrapper.unmount();
-    vi.useRealTimers();
+    expect(ballotStore.createBallot).not.toHaveBeenCalled();
+    expect(mockShowErrorMessage).not.toHaveBeenCalled();
   });
 
   it("does not render an actions column", async () => {

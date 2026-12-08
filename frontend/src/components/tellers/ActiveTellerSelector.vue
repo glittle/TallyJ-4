@@ -139,6 +139,7 @@ watch(
       allow-create
       clearable
       :placeholder="$t('teller.active.teller1Placeholder')"
+      :aria-label="$t('teller.active.teller1Placeholder')"
       class="teller-select teller1-select"
       :class="{ 'required-field-flash': highlightTeller1 }"
       @change="handleTeller1Change"
@@ -158,6 +159,7 @@ watch(
       allow-create
       clearable
       :placeholder="$t('teller.active.teller2Placeholder')"
+      :aria-label="$t('teller.active.teller2Placeholder')"
       class="teller-select teller2-select"
       @change="handleTeller2Change"
     >

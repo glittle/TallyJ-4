@@ -61,6 +61,10 @@ const stubs = {
       "<div class='results-table'>{{ (results || []).map((row) => row.fullName).join(',') }}</div>",
   },
   TiesDisplay: { template: "<div class='ties' />" },
+  RouterLink: {
+    props: ["to"],
+    template: "<a :href='to'><slot /></a>",
+  },
 };
 
 function stats(

@@ -538,12 +538,11 @@ const listModeBlocksOnlineSubmit = computed(() => {
         :label="$t('elections.form.linkedElection')"
         prop="linkedElectionGuid"
       >
-        {{ availableElections.length }}
-        {{
+        <span data-testid="linked-election-count">{{
           $t("elections.form.linkedElectionCount", {
             count: availableElections.length,
           })
-        }}
+        }}</span>
         <el-select
           v-model="model.linkedElectionGuid"
           :placeholder="$t('elections.form.linkedElectionPlaceholder')"

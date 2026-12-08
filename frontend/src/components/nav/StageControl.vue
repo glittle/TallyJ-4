@@ -135,7 +135,10 @@ async function selectStage(newStage: ElectionStage) {
       :title="t('tally.reconciliation.title')"
       width="720px"
     >
-      <ReconciliationReportPanel :report="finalizeReport" />
+      <ReconciliationReportPanel
+        :report="finalizeReport"
+        :election-guid="electionGuid"
+      />
     </el-dialog>
   </div>
 </template>

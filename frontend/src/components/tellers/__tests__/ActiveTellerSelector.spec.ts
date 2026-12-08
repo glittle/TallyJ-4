@@ -136,6 +136,18 @@ describe("ActiveTellerSelector", () => {
     expect(useActiveTellers().tellers.value.teller2).toBe("Pat");
   });
 
+  it("names both teller selectors for assistive tech", async () => {
+    const wrapper = mountSelector();
+    await flushPromises();
+
+    expect(wrapper.get(".teller1-select").attributes("aria-label")).toBe(
+      "Teller at keyboard",
+    );
+    expect(wrapper.get(".teller2-select").attributes("aria-label")).toBe(
+      "Second teller (optional)",
+    );
+  });
+
   it("can show only Teller 1, matching a ballot metadata cell", async () => {
     const wrapper = mountSelector({ field: "teller1" });
     await flushPromises();

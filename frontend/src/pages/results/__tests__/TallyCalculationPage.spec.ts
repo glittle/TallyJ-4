@@ -131,9 +131,38 @@ describe("TallyCalculationPage reconciliation gate", () => {
     mockShowError.mockReset();
     mockShowSuccess.mockReset();
     mockFetchReconciliation.mockResolvedValue(blockedReport);
+    storeState.initializeSignalR.mockReset();
+    storeState.initializeSignalR.mockResolvedValue(undefined);
+    storeState.joinTallySession.mockClear();
+    storeState.fetchElectionById.mockClear();
+    storeState.fetchResults.mockClear();
     storeState.reconciliation = blockedReport;
     storeState.results = null;
     storeState.calculating = false;
+  });
+
+  it("fetches reconciliation without waiting for the Analyze hub", async () => {
+    let releaseSignalR: (() => void) | undefined;
+    storeState.initializeSignalR.mockReturnValue(
+      new Promise<void>((resolve) => {
+        releaseSignalR = resolve;
+      }),
+    );
+
+    mount(TallyCalculationPage, {
+      global: { plugins: [i18n], stubs },
+    });
+    await flushPromises();
+
+    expect(mockFetchReconciliation).toHaveBeenCalledWith("election-1");
+    expect(storeState.fetchElectionById).toHaveBeenCalledWith("election-1");
+    expect(storeState.joinTallySession).not.toHaveBeenCalled();
+
+    releaseSignalR?.();
+    await flushPromises();
+
+    expect(storeState.joinTallySession).toHaveBeenCalledWith("election-1");
+    expect(storeState.fetchResults).toHaveBeenCalledWith("election-1");
   });
 
   it("loads the report and disables Analyze when mismatches exist", async () => {
