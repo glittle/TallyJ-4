@@ -20,6 +20,7 @@ import {
   isTieBreakCountUnset,
 } from "@/utils/tieBreakCounts";
 import { useI18n } from "vue-i18n";
+import { translateIfPhraseKey } from "@/utils/errorHandler";
 
 const props = defineProps<{
   selectedReport: string;
@@ -379,7 +380,7 @@ const selectedReportName = computed(() => props.selectedReportName);
             <td class="ballot-id">
               <div class="ballot-code">{{ reportBallotCode(b) }}</div>
               <div v-if="b.location" class="ballot-loc">
-                {{ b.location }}
+                {{ translateIfPhraseKey(b.location) }}
               </div>
               <div v-if="b.spoiled" class="ballot-status">
                 {{ b.statusCode }}
@@ -494,7 +495,7 @@ const selectedReportName = computed(() => props.selectedReportName);
               <td class="ballot-id">
                 <div class="ballot-code">{{ reportBallotCode(b) }}</div>
                 <div v-if="b.location" class="ballot-loc">
-                  {{ b.location }}
+                  {{ translateIfPhraseKey(b.location) }}
                 </div>
               </td>
               <td class="ballot-votes">
@@ -541,7 +542,7 @@ const selectedReportName = computed(() => props.selectedReportName);
             :class="{ spoiled: b.spoiled }"
           >
             <td>{{ reportBallotCode(b) }}</td>
-            <td>{{ b.location }}</td>
+            <td>{{ translateIfPhraseKey(b.location) }}</td>
             <td>{{ b.statusCode }}</td>
             <td class="num">{{ b.spoiledVotes }}</td>
             <td>{{ b.teller1 }}</td>

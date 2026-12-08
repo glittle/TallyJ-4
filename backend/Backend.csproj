@@ -73,6 +73,14 @@
     <Content Include="Schemas\TallyJv2-Export.xsd">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- The API reads these at runtime. Publish places them at locales/<lang>/*.json.
+         Dev keeps using frontend/src/locales, so they are not copied to the build output. -->
+    <Content Include="..\frontend\src\locales\**\*.json"
+             Exclude="..\frontend\src\locales\*.json;..\frontend\src\locales\bundled\**\*.json">
+      <Link>locales\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

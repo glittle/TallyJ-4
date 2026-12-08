@@ -27,12 +27,16 @@ public class JsonLocalizationProvider : IJsonLocalizationProvider
         IMemoryCache cache,
         IOptions<JsonLocalizationOptions> options,
         ILogger<JsonLocalizationProvider> logger,
-        IHostEnvironment? hostEnvironment = null)
+        IHostEnvironment? hostEnvironment = null,
+        string? applicationBaseDirectory = null)
     {
         _cache = cache;
         _options = options.Value;
         _logger = logger;
-        _resourcesPath = LocalizationPathResolver.Resolve(_options.ResourcesPath, hostEnvironment?.ContentRootPath);
+        _resourcesPath = LocalizationPathResolver.Resolve(
+            _options.ResourcesPath,
+            hostEnvironment?.ContentRootPath,
+            applicationBaseDirectory);
     }
 
     /// <summary>
@@ -43,8 +47,35 @@ public class JsonLocalizationProvider : IJsonLocalizationProvider
     /// <returns>The localized string, or null if not found.</returns>
     public string? GetString(string key, CultureInfo culture)
     {
+        if (TryGetString(culture, key, out var value))
+        {
+            return value;
+        }
+
+        // A culture folder can omit a key that English already has. The UI falls
+        // back to English; the API does the same so a report does not print the key.
+        var fallbackName = _options.DefaultCulture;
+        if (string.IsNullOrWhiteSpace(fallbackName))
+        {
+            return null;
+        }
+
+        var fallback = CultureInfo.GetCultureInfo(fallbackName);
+        if (string.Equals(
+                fallback.TwoLetterISOLanguageName,
+                culture.TwoLetterISOLanguageName,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return TryGetString(fallback, key, out var fallbackValue) ? fallbackValue : null;
+    }
+
+    private bool TryGetString(CultureInfo culture, string key, out string? value)
+    {
         var resources = GetResourcesForCulture(culture);
-        return resources.TryGetValue(key, out var value) ? value : null;
+        return resources.TryGetValue(key, out value);
     }
 
     /// <summary>

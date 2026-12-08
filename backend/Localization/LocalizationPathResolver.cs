@@ -6,13 +6,33 @@ namespace Backend.Localization;
 internal static class LocalizationPathResolver
 {
     /// <summary>
-    /// A rooted path is used as given. A relative path is tried against the content root,
-    /// then the application base directory. A <c>locales</c> folder beside either of those
-    /// is the published-layout fallback. When nothing exists, the content-root interpretation
-    /// is returned so the missing-directory log names a stable path.
+    /// A <c>locales</c> folder beside the content root, then beside the application base,
+    /// is the published copy and is used first. The configured path is the dev-tree fallback:
+    /// a rooted path as given, otherwise relative to the content root and then the application
+    /// base. When nothing exists, the content-root interpretation of a relative path is returned
+    /// so the missing-directory log names a stable path.
     /// </summary>
-    public static string Resolve(string? configuredPath, string? contentRoot)
+    public static string Resolve(string? configuredPath, string? contentRoot, string? applicationBaseDirectory = null)
     {
+        var appBase = string.IsNullOrEmpty(applicationBaseDirectory)
+            ? AppContext.BaseDirectory
+            : applicationBaseDirectory;
+
+        if (!string.IsNullOrEmpty(contentRoot))
+        {
+            var besideContentRoot = Path.Combine(contentRoot, "locales");
+            if (Directory.Exists(besideContentRoot))
+            {
+                return besideContentRoot;
+            }
+        }
+
+        var besideApp = Path.Combine(appBase, "locales");
+        if (Directory.Exists(besideApp))
+        {
+            return besideApp;
+        }
+
         if (string.IsNullOrWhiteSpace(configuredPath))
         {
             return string.Empty;
@@ -23,29 +43,22 @@ internal static class LocalizationPathResolver
             return configuredPath;
         }
 
-        var candidates = new List<string>();
+        string? contentRootInterpretation = null;
         if (!string.IsNullOrEmpty(contentRoot))
         {
-            candidates.Add(Path.GetFullPath(Path.Combine(contentRoot, configuredPath)));
-        }
-
-        candidates.Add(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, configuredPath)));
-
-        if (!string.IsNullOrEmpty(contentRoot))
-        {
-            candidates.Add(Path.Combine(contentRoot, "locales"));
-        }
-
-        candidates.Add(Path.Combine(AppContext.BaseDirectory, "locales"));
-
-        foreach (var candidate in candidates)
-        {
-            if (Directory.Exists(candidate))
+            contentRootInterpretation = Path.GetFullPath(Path.Combine(contentRoot, configuredPath));
+            if (Directory.Exists(contentRootInterpretation))
             {
-                return candidate;
+                return contentRootInterpretation;
             }
         }
 
-        return candidates[0];
+        var baseInterpretation = Path.GetFullPath(Path.Combine(appBase, configuredPath));
+        if (Directory.Exists(baseInterpretation))
+        {
+            return baseInterpretation;
+        }
+
+        return contentRootInterpretation ?? baseInterpretation;
     }
 }
