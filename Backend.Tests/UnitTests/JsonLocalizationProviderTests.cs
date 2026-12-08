@@ -289,6 +289,83 @@ public class JsonLocalizationProviderTests : IDisposable
         Assert.NotNull(result);
         Assert.True(result == "Login 1" || result == "Login 2");
     }
+
+    [Fact]
+    public void GetString_LocalesBesideApp_ReadsEntriesAheadOfDevTree()
+    {
+        var appBase = Path.Combine(_testDirectory, "app");
+        var enDir = Path.Combine(appBase, "locales", "en");
+        var faDir = Path.Combine(appBase, "locales", "fa");
+        Directory.CreateDirectory(enDir);
+        Directory.CreateDirectory(faDir);
+        File.WriteAllText(
+            Path.Combine(enDir, "locations.json"),
+            """{"locations.typeOnline":{"t":"Online","s":"source","w":"2026-09-23T17:47:03Z"}}""");
+        File.WriteAllText(
+            Path.Combine(faDir, "tally.json"),
+            """{"tally.section.elected":{"t":"منتخب","s":"ai","w":"2026-09-23T17:47:03Z"}}""");
+
+        var contentRoot = Path.Combine(_testDirectory, "content");
+        Directory.CreateDirectory(contentRoot);
+        var devEn = Path.Combine(_testDirectory, "frontend", "src", "locales", "en");
+        Directory.CreateDirectory(devEn);
+        File.WriteAllText(
+            Path.Combine(devEn, "locations.json"),
+            """{"locations.typeOnline":{"t":"FROM-DEV","s":"source","w":"2026-09-23T17:47:03Z"}}""");
+
+        var provider = new JsonLocalizationProvider(
+            _cache,
+            Options.Create(new JsonLocalizationOptions
+            {
+                ResourcesPath = "../frontend/src/locales",
+                DefaultCulture = "en"
+            }),
+            _loggerMock.Object,
+            new TestHostEnvironment(contentRoot),
+            appBase);
+
+        Assert.Equal("Online", provider.GetString("locations.typeOnline", new CultureInfo("en")));
+        Assert.Equal("منتخب", provider.GetString("tally.section.elected", new CultureInfo("fa")));
+    }
+
+    [Fact]
+    public void GetString_MissingTranslation_FallsBackToDefaultCulture()
+    {
+        var enDir = Path.Combine(_testDirectory, "en");
+        var faDir = Path.Combine(_testDirectory, "fa");
+        Directory.CreateDirectory(enDir);
+        Directory.CreateDirectory(faDir);
+        File.WriteAllText(
+            Path.Combine(enDir, "locations.json"),
+            """{"locations.typeOnline":"Online"}""");
+        File.WriteAllText(
+            Path.Combine(faDir, "tally.json"),
+            """{"tally.section.elected":"منتخب"}""");
+
+        var provider = new JsonLocalizationProvider(
+            _cache,
+            Options.Create(new JsonLocalizationOptions
+            {
+                ResourcesPath = _testDirectory,
+                DefaultCulture = "en"
+            }),
+            _loggerMock.Object,
+            applicationBaseDirectory: Path.Combine(_testDirectory, "no-app-locales"));
+
+        Assert.Equal("Online", provider.GetString("locations.typeOnline", new CultureInfo("fa")));
+        Assert.Equal("منتخب", provider.GetString("tally.section.elected", new CultureInfo("fa")));
+    }
+
+    private sealed class TestHostEnvironment : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public TestHostEnvironment(string contentRootPath) => ContentRootPath = contentRootPath;
+
+        public string EnvironmentName { get; set; } = "Production";
+        public string ApplicationName { get; set; } = "Backend";
+        public string ContentRootPath { get; set; }
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
+            new Microsoft.Extensions.FileProviders.NullFileProvider();
+    }
 }
 
 

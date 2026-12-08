@@ -1,4 +1,3 @@
-using System.Globalization;
 using Backend.Configuration;
 using Backend.Helpers;
 using Backend.Localization;
@@ -100,9 +99,13 @@ public static class ProgramAppPipeline
         app.UseMiddleware<RateLimitingMiddleware>();
 
         var localizationOptions = app.Services.GetRequiredService<IOptions<JsonLocalizationOptions>>().Value;
-        var supportedCultures = localizationOptions.SupportedCultures
-            .Select(c => new CultureInfo(c))
-            .ToArray();
+        var resourcesPath = LocalizationPathResolver.Resolve(
+            localizationOptions.ResourcesPath,
+            app.Environment.ContentRootPath);
+        var supportedCultures = SupportedCultureResolver.Resolve(
+            localizationOptions.SupportedCultures,
+            resourcesPath,
+            localizationOptions.DefaultCulture);
 
         app.UseRequestLocalization(new RequestLocalizationOptions
         {

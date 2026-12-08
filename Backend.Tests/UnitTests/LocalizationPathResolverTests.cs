@@ -13,7 +13,12 @@ public class LocalizationPathResolverTests
 
         try
         {
-            var resolved = LocalizationPathResolver.Resolve("../frontend/src/locales", Path.Combine(root, "backend"));
+            var appBase = Path.Combine(root, "app");
+            Directory.CreateDirectory(appBase);
+            var resolved = LocalizationPathResolver.Resolve(
+                "../frontend/src/locales",
+                Path.Combine(root, "backend"),
+                appBase);
 
             Assert.Equal(Path.GetFullPath(locales), Path.GetFullPath(resolved));
         }
@@ -32,7 +37,10 @@ public class LocalizationPathResolverTests
 
         try
         {
-            var resolved = LocalizationPathResolver.Resolve("../frontend/src/locales", contentRoot);
+            var resolved = LocalizationPathResolver.Resolve(
+                "../frontend/src/locales",
+                contentRoot,
+                Path.Combine(root, "app"));
 
             Assert.Equal(
                 Path.GetFullPath(Path.Combine(contentRoot, "../frontend/src/locales")),
@@ -54,13 +62,66 @@ public class LocalizationPathResolverTests
 
         try
         {
-            var resolved = LocalizationPathResolver.Resolve("../frontend/src/locales", contentRoot);
+            var resolved = LocalizationPathResolver.Resolve(
+                "../frontend/src/locales",
+                contentRoot,
+                Path.Combine(contentRoot, "app"));
 
             Assert.Equal(Path.GetFullPath(published), Path.GetFullPath(resolved));
         }
         finally
         {
             Directory.Delete(contentRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Resolve_PublishedLocales_WinsOverDevTree()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "tallyj-both-" + Guid.NewGuid().ToString("N"));
+        var contentRoot = Path.Combine(root, "publish");
+        Directory.CreateDirectory(Path.Combine(contentRoot, "locales"));
+        Directory.CreateDirectory(Path.Combine(root, "frontend", "src", "locales"));
+
+        try
+        {
+            var resolved = LocalizationPathResolver.Resolve(
+                "../frontend/src/locales",
+                contentRoot,
+                Path.Combine(root, "app"));
+
+            Assert.Equal(
+                Path.GetFullPath(Path.Combine(contentRoot, "locales")),
+                Path.GetFullPath(resolved));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Resolve_LocalesBesideApp_UsedWhenContentRootHasNoCopy()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "tallyj-appbase-" + Guid.NewGuid().ToString("N"));
+        var contentRoot = Path.Combine(root, "content");
+        var appBase = Path.Combine(root, "app");
+        Directory.CreateDirectory(contentRoot);
+        Directory.CreateDirectory(Path.Combine(appBase, "locales"));
+        Directory.CreateDirectory(Path.Combine(root, "frontend", "src", "locales"));
+
+        try
+        {
+            var resolved = LocalizationPathResolver.Resolve(
+                "../frontend/src/locales",
+                contentRoot,
+                appBase);
+
+            Assert.Equal(Path.GetFullPath(Path.Combine(appBase, "locales")), Path.GetFullPath(resolved));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 }

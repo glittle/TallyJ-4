@@ -20,7 +20,7 @@ public partial class ReportService
                 var entry = zip.CreateEntry($"{item.Code}.csv", CompressionLevel.Fastest);
                 await using var stream = entry.Open();
                 await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-                ReportCsvFormatter.Write(writer, item.Code, item.Name, payload);
+                ReportCsvFormatter.Write(writer, item.Code, item.Name, payload, FormatSectionLabel);
             }
         }
 
@@ -75,8 +75,16 @@ public partial class ReportService
 /// </summary>
 internal static class ReportCsvFormatter
 {
-    public static void Write(TextWriter writer, string code, string title, object payload)
+    public static void Write(
+        TextWriter writer,
+        string code,
+        string title,
+        object payload,
+        Func<string, string>? formatSection = null)
     {
+        string SectionText(string? section) =>
+            formatSection == null ? section ?? "" : formatSection(section ?? "");
+
         WriteRow(writer, "Report", title);
         WriteRow(writer, "Code", code);
         writer.WriteLine();
@@ -84,13 +92,13 @@ internal static class ReportCsvFormatter
         switch (payload)
         {
             case MainReportDto main:
-                WriteMain(writer, main);
+                WriteMain(writer, main, SectionText);
                 break;
             case VotesByNumDto votesByNum:
-                WriteVotePeople(writer, votesByNum.ElectionName, votesByNum.People);
+                WriteVotePeople(writer, votesByNum.ElectionName, votesByNum.People, SectionText);
                 break;
             case VotesByNameDto votesByName:
-                WriteVotePeople(writer, votesByName.ElectionName, votesByName.People);
+                WriteVotePeople(writer, votesByName.ElectionName, votesByName.People, SectionText);
                 break;
             case BallotsReportDto ballots:
                 WriteBallots(writer, ballots);
@@ -211,7 +219,7 @@ internal static class ReportCsvFormatter
         }
     }
 
-    private static void WriteMain(TextWriter writer, MainReportDto main)
+    private static void WriteMain(TextWriter writer, MainReportDto main, Func<string, string> sectionText)
     {
         WriteRow(writer, "Election", main.ElectionName);
         WriteRow(writer, "Convenor", main.Convenor ?? "");
@@ -233,11 +241,15 @@ internal static class ReportCsvFormatter
         WriteRow(writer, "Rank", "Name", "Votes", "Section");
         foreach (var person in main.Elected)
         {
-            WriteRow(writer, person.Rank, person.Name, person.VoteCountDisplay, person.Section);
+            WriteRow(writer, person.Rank, person.Name, person.VoteCountDisplay, sectionText(person.Section));
         }
     }
 
-    private static void WriteVotePeople(TextWriter writer, string electionName, List<VotePersonDto> people)
+    private static void WriteVotePeople(
+        TextWriter writer,
+        string electionName,
+        List<VotePersonDto> people,
+        Func<string, string> sectionText)
     {
         WriteRow(writer, "Election", electionName);
         if (people.Any(p => p.TieBreakRequired))
@@ -248,7 +260,7 @@ internal static class ReportCsvFormatter
         WriteRow(writer, "Name", "Votes", "Tie-break", "Section");
         foreach (var p in people)
         {
-            WriteRow(writer, p.PersonName, p.VoteCount.ToString(), p.TieBreakCount?.ToString() ?? "", p.Section);
+            WriteRow(writer, p.PersonName, p.VoteCount.ToString(), p.TieBreakCount?.ToString() ?? "", sectionText(p.Section));
         }
     }
 

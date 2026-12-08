@@ -36,6 +36,35 @@ public partial class ReportService : IReportService
     private string FormatLocationName(string? storedName, string? locationTypeCode) =>
         LocationDisplayHelper.FormatName(storedName, locationTypeCode, key => _localizer[key]);
 
+    /// <summary>
+    /// Download-all writes the stored E/X/O code. The on-screen report keeps that
+    /// code for row styling. The CSV column uses the same labels as the export.
+    /// A missing catalog keeps the code so the zip does not print the key.
+    /// </summary>
+    private string FormatSectionLabel(string? section)
+    {
+        var key = section switch
+        {
+            "E" => "tally.section.elected",
+            "X" => "tally.section.extra",
+            "O" => "tally.section.other",
+            _ => null
+        };
+
+        if (key == null)
+        {
+            return section ?? "";
+        }
+
+        var localized = _localizer[key];
+        if (localized == null || localized.ResourceNotFound || string.IsNullOrEmpty(localized.Value))
+        {
+            return section ?? "";
+        }
+
+        return localized.Value;
+    }
+
     private string FormatLocationName(Location location) =>
         FormatLocationName(location.Name, location.LocationTypeCode);
 

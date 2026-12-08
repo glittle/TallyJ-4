@@ -12,6 +12,7 @@ import type {
   VotersOnlineReport,
   VotersReport,
 } from "@/types";
+import { translateIfPhraseKey } from "@/utils/errorHandler";
 import {
   formatReportDate,
   formatReportDateTime,
@@ -113,7 +114,9 @@ const selectedReportName = computed(() => props.selectedReportName);
           <td>{{ p.personName }}</td>
           <td>{{ p.votingMethod }}</td>
           <td>{{ p.bahaiId }}</td>
-          <td v-if="votersData.hasMultipleLocations">{{ p.location }}</td>
+          <td v-if="votersData.hasMultipleLocations">
+            {{ translateIfPhraseKey(p.location || "") }}
+          </td>
           <td>{{ formatDateTime(p.registrationTime) }}</td>
           <td>{{ p.teller1 }}</td>
           <td>{{ p.teller2 }}</td>
@@ -145,7 +148,9 @@ const selectedReportName = computed(() => props.selectedReportName);
       <tbody>
         <tr v-for="p in flagsData.people" :key="p.rowId">
           <td>{{ p.personName }}</td>
-          <td v-if="flagsData.hasMultipleLocations">{{ p.location }}</td>
+          <td v-if="flagsData.hasMultipleLocations">
+            {{ translateIfPhraseKey(p.location || "") }}
+          </td>
           <td
             v-for="(f, fi) in flagsData.flagNames"
             :key="fi"
@@ -323,7 +328,7 @@ const selectedReportName = computed(() => props.selectedReportName);
       </thead>
       <tbody>
         <tr v-for="l in votersByLocationData.locations" :key="l.locationName">
-          <td>{{ l.locationName }}</td>
+          <td>{{ translateIfPhraseKey(l.locationName) }}</td>
           <td class="num">{{ l.totalVoters }}</td>
           <td class="num">{{ l.inPerson }}</td>
           <td class="num">{{ l.mailedIn }}</td>
@@ -385,7 +390,9 @@ const selectedReportName = computed(() => props.selectedReportName);
       :key="loc.locationName"
       class="loc-area-group"
     >
-      <h4>{{ loc.locationName }} ({{ loc.totalCount }})</h4>
+      <h4>
+        {{ translateIfPhraseKey(loc.locationName) }} ({{ loc.totalCount }})
+      </h4>
       <table class="data-table compact">
         <thead>
           <tr>

@@ -200,8 +200,10 @@ public class ReportExportService : IReportExportService
                 overviewSheet.Cell(5 + i, 2).Value = overviewData[i].Value;
             }
 
-            // Elected People Sheet
-            if (electionReport.Elected.Any())
+            // Elected, extra, and other share the section column. The labels come
+            // from the catalog (Elected / Extra / Other), not the stored E/X/O code.
+            var sectionPeople = SectionPeople(electionReport);
+            if (sectionPeople.Count > 0)
             {
                 var electedSheet = workbook.Worksheets.Add("Elected People");
                 electedSheet.Cell(1, 1).Value = "Elected People";
@@ -217,7 +219,7 @@ public class ReportExportService : IReportExportService
                 headerRange.Style.Fill.BackgroundColor = XLColor.LightGray;
 
                 int row = 4;
-                foreach (var person in electionReport.Elected.OrderBy(c => c.Rank))
+                foreach (var person in sectionPeople)
                 {
                     electedSheet.Cell(row, 1).Value = person.Rank;
                     electedSheet.Cell(row, 2).Value = person.FullName;
@@ -371,8 +373,9 @@ public class ReportExportService : IReportExportService
 
             csv.NextRecord();
 
-            // Elected People
-            if (electionReport.Elected.Any())
+            // Elected, extra, and other share the section column.
+            var sectionPeople = SectionPeople(electionReport);
+            if (sectionPeople.Count > 0)
             {
                 csv.WriteField("Elected People");
                 csv.NextRecord();
@@ -382,7 +385,7 @@ public class ReportExportService : IReportExportService
                 csv.WriteField("Section");
                 csv.NextRecord();
 
-                foreach (var person in electionReport.Elected.OrderBy(c => c.Rank))
+                foreach (var person in sectionPeople)
                 {
                     csv.WriteField(person.Rank.ToString());
                     csv.WriteField(person.FullName);
@@ -430,6 +433,12 @@ public class ReportExportService : IReportExportService
             throw;
         }
     }
+
+    private static List<PersonReportDto> SectionPeople(ElectionReportDto report) =>
+        report.Elected.OrderBy(person => person.Rank)
+            .Concat(report.Extra.OrderBy(person => person.Rank))
+            .Concat(report.Other.OrderBy(person => person.Rank))
+            .ToList();
 
     private static void AddTableRow(Table table, string label, string value, PdfFont boldFont, PdfFont normalFont)
     {

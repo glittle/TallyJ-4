@@ -108,7 +108,7 @@ Adding a string:
 
 ## Backend (ASP.NET Core, no .resx)
 
-A small custom `IStringLocalizer` stack reads `{ResourcesPath}/{culture}/*.json`, merges, and caches. A relative `ResourcesPath` is resolved from the content root (then the application base directory). A missing culture directory is skipped with a debug log so a published host without `frontend/src/locales` still starts. A `locales` folder next to the app is used when the configured path is absent.
+A small custom `IStringLocalizer` stack reads `{ResourcesPath}/{culture}/*.json`, merges, and caches. Publish copies `frontend/src/locales/<lang>/*.json` to `locales/<lang>/` beside the app (`CopyToPublishDirectory` on the backend project). The loader uses that `locales` folder first (beside the content root, then beside the application base), then the configured dev path. A missing culture directory is skipped with a debug log so a host with no catalog still starts. A key missing from the requested culture falls back to the default culture. An empty `SupportedCultures` list means every culture folder in the catalog.
 
 ```json
 "Localization": {
@@ -130,7 +130,7 @@ Notes that matter if you copy this:
 - Missing key: return the key, `ResourceNotFound = true`.
 - **Set `SupportedCultures`.** If you leave it empty, ASP.NET Core will ignore `Accept-Language` and stay on the default culture. TallyJ’s checked-in `appsettings.json` currently leaves this empty; do not copy that part.
 - Implement **English fallback** in the provider (try `en` if the requested culture has no key). TallyJ’s comment claims this; the code does not. Copy the comment as a requirement, not the gap.
-- The API host must **actually have that folder**. `csproj` copy-to-output, or a deploy step that copies the folder onto the host. A relative `../frontend/src/locales` works on a laptop; it will not exist in a published API zip unless you put it there.
+- The API host must **actually have that folder**. TallyJ copies it on `dotnet publish` to `locales/<lang>/` and does not copy it into the build output, so `dotnet run` keeps reading the dev tree. A relative `../frontend/src/locales` works on a laptop; it will not exist in a published API zip unless that copy step is there.
 
 Root `locales/common.json` (language names, feature flags) is frontend-only. The backend only reads `{lang}/*.json`.
 
