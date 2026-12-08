@@ -85,7 +85,7 @@ public partial class AuthController
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogError(ex, "Telegram login: error processing user {TelegramId}", request.Id);
+            _logger.LogError(ex, "Telegram login: error processing user");
             return BadRequest(new { error = ex.Message });
         }
     }
@@ -147,7 +147,7 @@ public partial class AuthController
                 displayName,
                 clientIp,
                 userAgent,
-                $"Facebook login successful for user {email}"
+                "Facebook login successful"
             );
 
             return Ok(new AuthResponse
@@ -228,7 +228,7 @@ public partial class AuthController
                 displayName,
                 clientIp,
                 userAgent,
-                $"Kakao login successful for user {email}"
+                "Kakao login successful"
             );
 
             return Ok(new AuthResponse
@@ -283,20 +283,22 @@ public partial class AuthController
             var createResult = await _userManager.CreateAsync(user);
             if (!createResult.Succeeded)
             {
-                _logger.LogError("Failed to create Telegram user {TelegramId}: {Errors}",
-                    telegramId, string.Join(", ", createResult.Errors.Select(e => e.Description)));
+                _logger.LogError("Failed to create Telegram user: {Errors}",
+                    string.Join(", ", createResult.Errors.Select(e => e.Code)));
                 throw new InvalidOperationException("Failed to create user account.");
             }
+
+            isNewUser = true;
+            await LogIdpAccountCreatedAsync(user, "Telegram", clientIp, userAgent);
 
             var roleResult = await _userManager.AddToRoleAsync(user, "Officer");
             if (!roleResult.Succeeded)
             {
-                _logger.LogWarning("Failed to assign Officer role to Telegram user {TelegramId}: {Errors}",
-                    telegramId, string.Join(", ", roleResult.Errors.Select(e => e.Description)));
+                _logger.LogWarning("Failed to assign Officer role to user {UserId}: {Errors}",
+                    user.Id, string.Join(", ", roleResult.Errors.Select(e => e.Code)));
             }
 
-            _logger.LogInformation("Created new user for Telegram ID {TelegramId}", telegramId);
-            isNewUser = true;
+            _logger.LogInformation("Created new Telegram user {UserId}", user.Id);
         }
         else
         {
@@ -350,7 +352,7 @@ public partial class AuthController
             Email = user.Email,
             IpAddress = clientIp,
             UserAgent = userAgent,
-            Details = $"Telegram login successful for Telegram ID {telegramId}",
+            Details = "Telegram login successful",
             IsSuspicious = false,
             Severity = SecurityEventSeverity.Info
         });
