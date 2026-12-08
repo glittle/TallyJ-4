@@ -271,6 +271,7 @@ public partial class ReportService
         {
             ElectionName = election.Name,
             DateOfElection = election.DateOfElection,
+            HasMultipleLocations = hasMultipleLocations,
             Ballots = ballots.Select(b => new BallotSummaryItemDto
             {
                 BallotCode = b.BallotCode ?? "",

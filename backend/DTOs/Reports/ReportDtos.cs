@@ -192,6 +192,13 @@ public class BallotsSummaryReportDto
 {
     public string ElectionName { get; set; } = "";
     public DateTimeOffset? DateOfElection { get; set; }
+
+    /// <summary>
+    /// True when the election has more than one location. The screen and the
+    /// download-all CSV omit the Location column when this is false.
+    /// </summary>
+    public bool HasMultipleLocations { get; set; }
+
     public List<BallotSummaryItemDto> Ballots { get; set; } = new();
 }
 

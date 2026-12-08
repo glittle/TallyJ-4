@@ -129,10 +129,24 @@ internal static class ReportCsvFormatter
                 break;
             case BallotsSummaryReportDto summary:
                 WriteRow(writer, "Election", summary.ElectionName);
-                WriteRow(writer, "Ballot", "Location", "Status", "Spoiled votes", "Teller 1", "Teller 2");
+                var summaryHeaders = new List<string> { "Ballot" };
+                if (summary.HasMultipleLocations)
+                {
+                    summaryHeaders.Add("Location");
+                }
+
+                summaryHeaders.AddRange(["Status", "Spoiled votes", "Teller 1", "Teller 2"]);
+                WriteRow(writer, summaryHeaders.ToArray());
                 foreach (var b in summary.Ballots)
                 {
-                    WriteRow(writer, b.BallotCode, b.Location, b.StatusCode, b.SpoiledVotes.ToString(), b.Teller1 ?? "", b.Teller2 ?? "");
+                    var cells = new List<string> { b.BallotCode };
+                    if (summary.HasMultipleLocations)
+                    {
+                        cells.Add(b.Location);
+                    }
+
+                    cells.AddRange([b.StatusCode, b.SpoiledVotes.ToString(), b.Teller1 ?? "", b.Teller2 ?? ""]);
+                    WriteRow(writer, cells.ToArray());
                 }
                 break;
             case AllCanReceiveReportDto canReceive:

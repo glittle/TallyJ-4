@@ -528,7 +528,9 @@ const selectedReportName = computed(() => props.selectedReportName);
         <thead>
           <tr>
             <th>{{ $t("reporting.ballotCode") }}</th>
-            <th>{{ $t("reporting.location") }}</th>
+            <th v-if="ballotsSummaryData.hasMultipleLocations">
+              {{ $t("reporting.location") }}
+            </th>
             <th>{{ $t("reporting.status") }}</th>
             <th>{{ $t("reporting.spoiledVotes") }}</th>
             <th>{{ $t("reporting.teller1") }}</th>
@@ -542,7 +544,9 @@ const selectedReportName = computed(() => props.selectedReportName);
             :class="{ spoiled: b.spoiled }"
           >
             <td>{{ reportBallotCode(b) }}</td>
-            <td>{{ translateIfPhraseKey(b.location) }}</td>
+            <td v-if="ballotsSummaryData.hasMultipleLocations">
+              {{ translateIfPhraseKey(b.location) }}
+            </td>
             <td>{{ b.statusCode }}</td>
             <td class="num">{{ b.spoiledVotes }}</td>
             <td>{{ b.teller1 }}</td>
