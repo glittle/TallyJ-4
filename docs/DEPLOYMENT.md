@@ -167,6 +167,7 @@ The process now listens first. `DatabaseStartupService` migrates and seeds after
 | --- | --- |
 | `GET /api/auth/sign-in-capabilities` | 200. The login page can load. |
 | `GET /api/Public/health` | 503 with `data.status` `starting` and `data.startedAt`, or 200 with `data.status` `healthy` once migrate/seed has finished. |
+| `GET /api/version` | 200. Product version, commit, build time, and build numbers. It does not wait on SQL. |
 | Other `/api` and `/hubs` routes | 503, `Retry-After: 5`, body `Service is starting`. |
 | Static files, `/`, and the SPA shell | Served. They do not need SQL. |
 
@@ -239,6 +240,7 @@ Repeat the pair every few seconds from the restart. Count how long capabilities 
 ## Operational notes
 
 - `GET /api/Public/health` is the process health probe (200 when SQL startup has finished, 503 while it is still running). Swagger remains available in Development.
+- `GET /api/version` names the running build: product version from `version.json`, plus commit, UTC build time, and backend/frontend build numbers from `build-info.json`. CI stamps that file from `Build.SourceVersion` and `Build.BuildNumber` before publish. An unstamped local run returns `unknown` for those fields. The response has no configuration or secrets. The sidebar shows that build time in local time. A date-only fallback (`version.json` `buildDate`) stays on that calendar day, so it does not shift to the previous evening west of UTC.
 - Development seeding should remain disabled in production
 - The frontend and backend share localization assets during development; production deployments should ensure the backend has access to the required locale files if server-side localization is used
 

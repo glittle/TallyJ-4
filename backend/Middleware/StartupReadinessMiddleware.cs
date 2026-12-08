@@ -14,8 +14,12 @@ public static class StartupPaths
     public static bool IsSignInCapabilities(PathString path) =>
         path.StartsWithSegments("/api/auth/sign-in-capabilities");
 
+    public static bool IsVersion(PathString path) =>
+        path.StartsWithSegments("/api/version");
+
     /// <summary>
-    /// GET probes the login page and the platform health check need while SQL is still starting.
+    /// GET probes the login page, the platform health check, and build identity
+    /// need while SQL is still starting.
     /// </summary>
     public static bool IsEarlyProbe(HttpRequest request)
     {
@@ -24,7 +28,7 @@ public static class StartupPaths
             return false;
         }
 
-        return IsHealth(request.Path) || IsSignInCapabilities(request.Path);
+        return IsHealth(request.Path) || IsSignInCapabilities(request.Path) || IsVersion(request.Path);
     }
 
     public static bool NeedsDatabase(PathString path) =>
@@ -33,7 +37,7 @@ public static class StartupPaths
 
 /// <summary>
 /// While migrate/seed is still running, database routes return 503. Static files,
-/// the SPA shell, sign-in capabilities, and the health probe continue.
+/// the SPA shell, sign-in capabilities, the health probe, and /api/version continue.
 /// </summary>
 public class StartupReadinessMiddleware
 {

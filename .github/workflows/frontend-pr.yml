@@ -14,6 +14,7 @@ on:
     paths:
       - "frontend/**"
       - "version.json" # imported by the SPA and PublicLayout tests
+      - "build-info.json" # imported by the sidebar build-date helper
       - ".github/workflows/frontend-pr.yml"
   workflow_dispatch:
 

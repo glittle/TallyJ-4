@@ -936,6 +936,30 @@ export const ApiResponsePublic_PublicHomeDtoSchema = {
     additionalProperties: false
 } as const;
 
+export const ApiResponsePublic_VersionInfoDtoSchema = {
+    type: 'object',
+    properties: {
+        success: {
+            type: 'boolean'
+        },
+        data: {
+            $ref: '#/components/schemas/Public_VersionInfoDto'
+        },
+        message: {
+            type: 'string',
+            nullable: true
+        },
+        errors: {
+            type: 'array',
+            items: {
+                type: 'string'
+            },
+            nullable: true
+        }
+    },
+    additionalProperties: false
+} as const;
+
 export const ApiResponseSecurity_SecurityAuditLogDtoSchema = {
     type: 'object',
     properties: {
@@ -5165,6 +5189,33 @@ export const Public_PublicHomeDtoSchema = {
         serverTime: {
             type: 'string',
             format: 'date-time'
+        }
+    },
+    additionalProperties: false
+} as const;
+
+export const Public_VersionInfoDtoSchema = {
+    type: 'object',
+    properties: {
+        version: {
+            type: 'string',
+            nullable: true
+        },
+        commit: {
+            type: 'string',
+            nullable: true
+        },
+        buildTime: {
+            type: 'string',
+            nullable: true
+        },
+        backendBuildNumber: {
+            type: 'string',
+            nullable: true
+        },
+        frontendBuildNumber: {
+            type: 'string',
+            nullable: true
         }
     },
     additionalProperties: false

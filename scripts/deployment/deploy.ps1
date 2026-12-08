@@ -32,9 +32,24 @@ if (Test-Path $EnvFile) {
 # The frontend has one build script. UAT then rewrites Open Graph URLs in dist.
 $WwwrootFolder = "wwwroot"
 
+if (-not $env:BUILD_SOURCEVERSION) {
+    $sha = "unknown"
+    try {
+        $sha = (git -C "$ProjectRoot" rev-parse HEAD).Trim()
+    } catch {
+        $sha = "unknown"
+    }
+    if (-not $sha) { $sha = "unknown" }
+    $env:BUILD_SOURCEVERSION = $sha
+}
+if (-not $env:BUILD_BUILDNUMBER) {
+    $env:BUILD_BUILDNUMBER = "manual"
+}
+
 # Step 1: Build Backend
 Write-Host ""
 Write-Host "Step 1: Building Backend..." -ForegroundColor Cyan
+node (Join-Path $ProjectRoot "scripts/deployment/stamp-build-info.mjs") backend
 Set-Location (Join-Path $ProjectRoot "backend")
 dotnet restore
 dotnet build --configuration Release
@@ -46,6 +61,7 @@ Write-Host ""
 Write-Host "Step 2: Building Frontend..." -ForegroundColor Cyan
 Set-Location (Join-Path $ProjectRoot "frontend")
 npm ci
+node (Join-Path $ProjectRoot "scripts/deployment/stamp-build-info.mjs") frontend
 npm run build
 if ($Environment -eq "uat") {
     # index.html pins Open Graph URLs at the production origin. UAT crawlers

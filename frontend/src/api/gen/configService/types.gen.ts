@@ -268,6 +268,13 @@ export type ApiResponsePublicPublicHomeDto = {
     errors?: Array<string> | null;
 };
 
+export type ApiResponsePublicVersionInfoDto = {
+    success?: boolean;
+    data?: PublicVersionInfoDto;
+    message?: string | null;
+    errors?: Array<string> | null;
+};
+
 export type ApiResponseSecuritySecurityAuditLogDto = {
     success?: boolean;
     data?: SecuritySecurityAuditLogDto;
@@ -1533,6 +1540,14 @@ export type PublicPublicHomeDto = {
     description?: string | null;
     availableElectionsCount?: number;
     serverTime?: Date;
+};
+
+export type PublicVersionInfoDto = {
+    version?: string | null;
+    commit?: string | null;
+    buildTime?: string | null;
+    backendBuildNumber?: string | null;
+    frontendBuildNumber?: string | null;
 };
 
 export type ReportsAlignmentRowDto = {
@@ -6211,6 +6226,22 @@ export type DeleteApiByElectionGuidTellersByRowIdDeleteTellerResponses = {
 };
 
 export type DeleteApiByElectionGuidTellersByRowIdDeleteTellerResponse = DeleteApiByElectionGuidTellersByRowIdDeleteTellerResponses[keyof DeleteApiByElectionGuidTellersByRowIdDeleteTellerResponses];
+
+export type GetApiVersionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/version';
+};
+
+export type GetApiVersionResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponsePublicVersionInfoDto;
+};
+
+export type GetApiVersionResponse = GetApiVersionResponses[keyof GetApiVersionResponses];
 
 export type GetApiVotesByBallotGuidGetVotesByBallotData = {
     body?: never;
