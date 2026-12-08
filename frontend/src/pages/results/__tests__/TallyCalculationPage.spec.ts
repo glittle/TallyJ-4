@@ -225,6 +225,45 @@ describe("TallyCalculationPage reconciliation gate", () => {
     );
   });
 
+  it("does not warn about spoiled ballots when the count is zero", async () => {
+    storeState.reconciliation = readyReport;
+
+    const wrapper = mount(TallyCalculationPage, {
+      global: { plugins: [i18n], stubs },
+    });
+    await flushPromises();
+
+    expect(
+      wrapper.find('[data-testid="spoiled-ballots-warning"]').exists(),
+    ).toBe(false);
+  });
+
+  it("warns before Calculate when spoiled ballots will be left out", async () => {
+    storeState.reconciliation = { ...readyReport, spoiledBallotCount: 1 };
+
+    const wrapper = mount(TallyCalculationPage, {
+      global: { plugins: [i18n], stubs },
+    });
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="spoiled-ballots-warning"]').text()).toBe(
+      "1 spoiled ballot (Too Few, Too Many, and similar) will not be counted.",
+    );
+  });
+
+  it("uses the plural when more than one spoiled ballot will be left out", async () => {
+    storeState.reconciliation = { ...readyReport, spoiledBallotCount: 4 };
+
+    const wrapper = mount(TallyCalculationPage, {
+      global: { plugins: [i18n], stubs },
+    });
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="spoiled-ballots-warning"]').text()).toBe(
+      "4 spoiled ballots (Too Few, Too Many, and similar) will not be counted.",
+    );
+  });
+
   it("does not preview a zeroed result when no tally is stored", async () => {
     storeState.results = {
       electionGuid: "election-1",

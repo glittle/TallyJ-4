@@ -34,6 +34,14 @@ const reconciliationLoading = computed(
 );
 /** True only when the report says reconciled. A missing report is not ready. */
 const canAnalyze = computed(() => reconciliation.value?.isReconciled === true);
+/**
+ * Same count the reconciliation report already loaded: every ballot whose
+ * status is not Ok (Too Few, Too Many, empty, duplicate, review, and the rest).
+ * Analyze awards votes only from Ok ballots.
+ */
+const spoiledBallotCount = computed(
+  () => reconciliation.value?.spoiledBallotCount ?? 0,
+);
 const isFinalized = computed(
   () => election.value?.electionStage === "Finalized",
 );
@@ -190,6 +198,20 @@ function getPreviewSectionType(row: PersonResultDto) {
         style="margin-bottom: 20px"
       >
         {{ $t("tally.warningMessage") }}
+      </el-alert>
+
+      <el-alert
+        v-if="spoiledBallotCount > 0"
+        data-testid="spoiled-ballots-warning"
+        :title="$t('tally.warning')"
+        type="warning"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 20px"
+      >
+        {{
+          $t("tally.spoiledBallotsNotCounted", { count: spoiledBallotCount })
+        }}
       </el-alert>
 
       <el-form label-width="150px" label-position="left">
