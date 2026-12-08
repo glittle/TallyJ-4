@@ -33,6 +33,7 @@ function setup(
       key: string;
       isVotingMethod: boolean;
     }[];
+    votingLocationGuid?: string;
   } = {},
 ) {
   const unregisterVoter = vi.fn();
@@ -49,6 +50,7 @@ function setup(
         ],
     ),
     selectedVoter: ref(selected),
+    votingLocationGuid: ref(extras.votingLocationGuid),
     searchInputRef: ref(null),
     registrationOverlayRef: ref(null),
     checkInVoter,
@@ -150,5 +152,22 @@ describe("useFrontDeskRegistration Unregister gate", () => {
     ]);
     expect(api.getDialogButtonKey("P")).toBe("1");
     expect(api.getDialogButtonKey("K")).toBe("4");
+  });
+
+  it("sends the Front Desk location when checking someone in", async () => {
+    const { api, checkInVoter } = setup(voter(), {
+      votingLocationGuid: "hall-1",
+    });
+
+    await api.clickDialogButton("P");
+
+    expect(checkInVoter).toHaveBeenCalledWith(
+      "elec-1",
+      expect.objectContaining({
+        personGuid: "p-1",
+        votingMethod: "P",
+        votingLocationGuid: "hall-1",
+      }),
+    );
   });
 });

@@ -33,7 +33,9 @@ public class CheckInVoterDto
     public string? Teller2 { get; set; }
 
     /// <summary>
-    /// The unique identifier of the voting location.
+    /// The Front Desk's selected location. Omitted when the election has one
+    /// location: check-in uses that location. Ignored when it is not a location
+    /// of this election.
     /// </summary>
     public Guid? VotingLocationGuid { get; set; }
 }

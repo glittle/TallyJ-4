@@ -428,6 +428,32 @@ public class FrontDeskService : IFrontDeskService
                     .Status);
     }
 
+    /// <summary>
+    /// Location the monitor uses for per-location registered and turnout.
+    /// A guid from this election wins. Otherwise the only location is used.
+    /// Several locations and no selection stay unset.
+    /// </summary>
+    private async Task<Guid?> ResolveCheckInLocationAsync(Guid electionGuid, Guid? requested)
+    {
+        var locationGuids = await _context.Locations
+            .AsNoTracking()
+            .Where(l => l.ElectionGuid == electionGuid)
+            .Select(l => l.LocationGuid)
+            .ToListAsync();
+
+        if (requested.HasValue && locationGuids.Contains(requested.Value))
+        {
+            return requested.Value;
+        }
+
+        if (locationGuids.Count == 1)
+        {
+            return locationGuids[0];
+        }
+
+        return null;
+    }
+
     private async Task<OnlineVotingInfo?> LoadLatestOnlineVotingInfoAsync(Guid electionGuid, Guid personGuid)
     {
         return await _context.OnlineVotingInfos
@@ -482,7 +508,12 @@ public class FrontDeskService : IFrontDeskService
     {
         person.RegistrationTime = DateTimeOffset.UtcNow;
         person.VotingMethod = checkInDto.VotingMethod;
-        person.VotingLocationGuid = checkInDto.VotingLocationGuid;
+        // Monitor registered/turnout is people whose VotingLocationGuid is that
+        // location. The desk selection is that value; a one-location election
+        // uses its only location when the client does not send one.
+        person.VotingLocationGuid = await ResolveCheckInLocationAsync(
+            person.ElectionGuid,
+            checkInDto.VotingLocationGuid);
 
         person.Teller1 = NormalizeTellerName(checkInDto.Teller1);
         person.Teller2 = NormalizeTellerName(checkInDto.Teller2);

@@ -17,6 +17,16 @@
 
 **Rejected alternative:** copy `UseOnlineVoting` and only null the window dates. That leaves online voting switched on for a practice election. Before 2026-11-16 a null window with the flag on was already open, so the copy would also have appeared to voters.
 
+## Create and edit label the switch Test Election on Basic Info
+
+**Status:** active  
+**Evidence:** confirmed (Glen, issue #506, 2026-12-08)  
+**Revisit when:** test elections need a field other than `ShowAsTest`
+
+The Create/Edit Election switch is labeled "Test Election" and sits on the Basic Info tab. It still reads and writes `Election.ShowAsTest`. Duplicate-as-test, the teller banner, and the reset gate are unchanged.
+
+**Rejected alternative:** Leave it under Display & Privacy as "Show as Test". Tellers were not finding the switch there.
+
 ## Teller pages show a persistent Test Election banner
 
 **Status:** active  

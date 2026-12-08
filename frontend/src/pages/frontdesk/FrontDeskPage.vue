@@ -15,6 +15,7 @@ import {
   type ActiveTellers,
 } from "@/utils/activeTellerStorage";
 import { frontDeskEmptyMessage } from "@/utils/frontDeskEmptyMessage";
+import { resolveFrontDeskCheckInLocationGuid } from "@/utils/frontDeskCheckInLocation";
 import { formatNumber } from "@/utils/formatNumber";
 import { formatLocationLabel } from "@/utils/locationDisplay";
 import {
@@ -138,6 +139,13 @@ const envelopeEditValue = ref<number | undefined>(undefined);
 const highlightedPersonGuids = ref(new Set<string>());
 const highlightTimers = new Map<string, number>();
 const rowHighlightVersion = ref(0);
+
+const checkInLocationGuid = computed(() =>
+  resolveFrontDeskCheckInLocationGuid(
+    locationStore.locations,
+    locationStore.selectedLocationGuid,
+  ),
+);
 
 const registrationTypes = computed(() =>
   parseFrontDeskCheckInMethods(currentElection.value?.votingMethods, {
@@ -264,6 +272,7 @@ const {
   electionFlags,
   registrationTypes,
   selectedVoter,
+  votingLocationGuid: checkInLocationGuid,
   searchInputRef: searchInputRef as any,
   registrationOverlayRef: registrationOverlayRef as any,
   checkInVoter,

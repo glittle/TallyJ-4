@@ -154,6 +154,18 @@ The leftover hole was a Front Desk `DbContext` that had already tracked **Submit
 
 True same-moment `Task.WhenAll` of Accept-all + check-in (plus paper entry overlapping Accept-all / Unregister) is `Issue191ConcurrentTellerTests`. That file does not replace the ordered interleavings above.
 
+## Check-in stores the Front Desk location
+
+**Status:** active  
+**Evidence:** confirmed (Glen, issue #505, 2026-12-08)  
+**Revisit when:** per-location registered should mean eligible people by home location rather than where they checked in
+
+The monitor's registered count for a location is people with `CanVote` whose `VotingLocationGuid` is that location. Turnout is ballots at the location divided by that count. Check-in was leaving `VotingLocationGuid` empty, so each location showed 0 registered and 0% turnout.
+
+**Chosen:** On check-in, store the Front Desk's selected location in `VotingLocationGuid`. When the election has exactly one location, use that location (the selector is hidden). A guid that is not a location of this election is ignored. With more than one location and none selected, the field stays empty. Unregister still clears it. The monitor columns stay "Registered voters" and "Turnout".
+
+**Rejected alternative:** Relabel the monitor columns. The counts were wrong because check-in never wrote the location.
+
 ## Front Desk SMS column is the phone P-row hint
 
 **Status:** active  
