@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useApiErrorHandler } from "@/composables/useApiErrorHandler";
+import { useNotifications } from "@/composables/useNotifications";
 import { toApiEligibility } from "@/utils/eligibilityForm";
 import {
   namePartsFromRaw,
@@ -7,6 +8,7 @@ import {
   type OnlineRawVote,
 } from "@/utils/onlineVoteRaw";
 import { computed, nextTick, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { isGuestTeller } from "@/domain/guestTellerAccess";
 import { useElectionStore } from "../../stores/electionStore";
 import { usePeopleStore } from "../../stores/peopleStore";
@@ -30,7 +32,26 @@ const emit = defineEmits<{
 
 const peopleStore = usePeopleStore();
 const electionStore = useElectionStore();
+const { t } = useI18n();
+const { showWarningMessage } = useNotifications();
 const { handleApiError } = useApiErrorHandler();
+
+function createdPersonLabel(person: {
+  fullName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+}): string {
+  const fullName = person.fullName?.trim();
+  if (fullName) {
+    return fullName;
+  }
+  const lastName = person.lastName?.trim() ?? "";
+  const firstName = person.firstName?.trim() ?? "";
+  if (lastName && firstName) {
+    return `${lastName}, ${firstName}`;
+  }
+  return lastName || firstName;
+}
 
 /** A guest teller can add a person only when the election flag is on. Everyone else can. */
 const canAddNames = computed(() => {
@@ -136,6 +157,12 @@ async function handleSubmit() {
       };
 
       const person = await peopleStore.createPerson(dto);
+      // U01 and U02 do not reach here. This is only a new Person record.
+      showWarningMessage(
+        t("ballots.personCreatedNotice", {
+          name: createdPersonLabel(person),
+        }),
+      );
       const searchablePerson: SearchablePersonDto =
         peopleStore.enrichPersonForSearch(person);
 

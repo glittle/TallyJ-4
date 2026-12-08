@@ -1,10 +1,10 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { ElButton } from "element-plus";
 import { nextTick } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BallotAddPersonPanel from "../BallotAddPersonPanel.vue";
 
-const mockT = (key: string) => {
+const mockT = (key: string, params?: Record<string, unknown>) => {
   const translations: Record<string, string> = {
     "ballots.rawVoteNameReference": "Name entered on the ballot",
     "ballots.voteEntryType": "Vote entry type",
@@ -15,10 +15,17 @@ const mockT = (key: string) => {
     "ballots.voteEntryUnidentifiable": "Unidentifiable (U01)",
     "ballots.voteEntryUnreadable": "Unreadable (U02)",
     "ballots.personLessVoteHint": "No person record will be created.",
+    "ballots.personCreatedNotice": "Created a new person: {name}",
     "common.cancel": "Cancel",
     "common.save": "Save",
   };
-  return translations[key] || key;
+  const template = translations[key] || key;
+  if (!params) {
+    return template;
+  }
+  return template.replace(/\{(\w+)\}/g, (_, token: string) =>
+    String(params[token] ?? ""),
+  );
 };
 
 vi.mock("vue-i18n", async (importOriginal) => {
@@ -33,9 +40,24 @@ vi.mock("@/composables/useApiErrorHandler", () => ({
   useApiErrorHandler: () => ({ handleApiError: vi.fn() }),
 }));
 
-const { isGuestTellerMock, currentElection } = vi.hoisted(() => ({
+const {
+  isGuestTellerMock,
+  currentElection,
+  createPerson,
+  enrichPersonForSearch,
+  showWarningMessage,
+} = vi.hoisted(() => ({
   isGuestTellerMock: vi.fn(() => false),
   currentElection: { guestTellersCanAddPeople: false },
+  createPerson: vi.fn(),
+  enrichPersonForSearch: vi.fn((person: unknown) => person),
+  showWarningMessage: vi.fn(),
+}));
+
+vi.mock("@/composables/useNotifications", () => ({
+  useNotifications: () => ({
+    showWarningMessage,
+  }),
 }));
 
 vi.mock("@/domain/guestTellerAccess", () => ({
@@ -50,8 +72,8 @@ vi.mock("@/stores/electionStore", () => ({
 
 vi.mock("@/stores/peopleStore", () => ({
   usePeopleStore: () => ({
-    createPerson: vi.fn(),
-    enrichPersonForSearch: vi.fn(),
+    createPerson,
+    enrichPersonForSearch,
     isCacheInitialized: false,
     peopleCache: [],
   }),
@@ -64,6 +86,9 @@ const PersonFormStub = {
   data() {
     return {
       form: { firstName: "", lastName: "" },
+      formRef: {
+        validate: (callback: (valid: boolean) => void) => callback(true),
+      },
     };
   },
 };
@@ -73,6 +98,7 @@ describe("BallotAddPersonPanel", () => {
     vi.clearAllMocks();
     isGuestTellerMock.mockReturnValue(false);
     currentElection.guestTellersCanAddPeople = false;
+    enrichPersonForSearch.mockImplementation((person: unknown) => person);
   });
 
   function mountPanel() {
@@ -155,5 +181,73 @@ describe("BallotAddPersonPanel", () => {
 
     expect(wrapper.findComponent({ name: "PersonForm" }).exists()).toBe(true);
     expect(wrapper.text()).toContain("Add new name (including spoiled)");
+  });
+
+  it("tells the teller the name when a person record is created", async () => {
+    createPerson.mockResolvedValue({
+      personGuid: "person-1",
+      fullName: "Smyth, Jon",
+      firstName: "Jon",
+      lastName: "Smyth",
+      canReceiveVotes: true,
+    });
+    const wrapper = mountPanel();
+    (wrapper.vm as unknown as { voteEntryType: string }).voteEntryType =
+      "normal";
+    await nextTick();
+    await nextTick();
+
+    const save = wrapper
+      .findAllComponents(ElButton)
+      .find((button) => button.text() === "Save");
+    await save?.trigger("click");
+    await flushPromises();
+
+    expect(createPerson).toHaveBeenCalledOnce();
+    expect(showWarningMessage).toHaveBeenCalledWith(
+      "Created a new person: Smyth, Jon",
+    );
+    expect(wrapper.emitted("vote-drafted")?.[0]?.[0]).toMatchObject({
+      personFullName: "Smyth, Jon",
+      personGuid: "person-1",
+    });
+  });
+
+  it("names the person from first and last when the record has no full name", async () => {
+    createPerson.mockResolvedValue({
+      personGuid: "person-2",
+      fullName: "  ",
+      firstName: "Ada",
+      lastName: "Lovelace",
+      canReceiveVotes: true,
+    });
+    const wrapper = mountPanel();
+    (wrapper.vm as unknown as { voteEntryType: string }).voteEntryType =
+      "normal";
+    await nextTick();
+    await nextTick();
+
+    const save = wrapper
+      .findAllComponents(ElButton)
+      .find((button) => button.text() === "Save");
+    await save?.trigger("click");
+    await flushPromises();
+
+    expect(showWarningMessage).toHaveBeenCalledWith(
+      "Created a new person: Lovelace, Ada",
+    );
+  });
+
+  it("does not announce a new person for an unreadable vote", async () => {
+    const wrapper = mountPanel();
+    const save = wrapper
+      .findAllComponents(ElButton)
+      .find((button) => button.text() === "Save");
+    await save?.trigger("click");
+    await flushPromises();
+
+    expect(createPerson).not.toHaveBeenCalled();
+    expect(showWarningMessage).not.toHaveBeenCalled();
+    expect(wrapper.emitted("vote-drafted")).toBeTruthy();
   });
 });

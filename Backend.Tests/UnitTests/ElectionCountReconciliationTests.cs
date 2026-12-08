@@ -48,6 +48,25 @@ public class ElectionCountReconciliationTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task EvaluateAsync_TooFewAndTooMany_CountAsSpoiled()
+    {
+        var electionGuid = await SeedElectionAsync();
+        var location = await AddLocationAsync(electionGuid);
+        await AddPersonAsync(electionGuid, "Ada", "Lovelace", votingMethod: "P");
+        await AddPersonAsync(electionGuid, "Grace", "Hopper", votingMethod: "P");
+        await AddPersonAsync(electionGuid, "Ken", "Thompson", votingMethod: "P");
+        await AddBallotAsync(location.LocationGuid, BallotStatus.Ok, 1);
+        await AddBallotAsync(location.LocationGuid, BallotStatus.TooFew, 2);
+        await AddBallotAsync(location.LocationGuid, BallotStatus.TooMany, 3);
+
+        var report = await ElectionCountReconciliation.EvaluateAsync(Context, electionGuid);
+
+        Assert.True(report.IsReconciled);
+        Assert.Equal(3, report.BallotCount);
+        Assert.Equal(2, report.SpoiledBallotCount);
+    }
+
+    [Fact]
     public async Task EvaluateAsync_FrontDeskCountDoesNotMatchBallots_EmitsCountRow()
     {
         var electionGuid = await SeedElectionAsync();

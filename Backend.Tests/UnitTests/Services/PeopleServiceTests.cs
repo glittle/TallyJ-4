@@ -195,6 +195,23 @@ public class PeopleServiceTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task CreatePersonAsync_ReturnsTheNameShownToTheTeller()
+    {
+        var createDto = new CreatePersonDto
+        {
+            ElectionGuid = Guid.NewGuid(),
+            LastName = "Smyth",
+            FirstName = "Jon"
+        };
+
+        var result = await _service.CreatePersonAsync(createDto);
+
+        Assert.Equal("Smyth, Jon", result.FullName);
+        Assert.Equal("Jon", result.FirstName);
+        Assert.Equal("Smyth", result.LastName);
+    }
+
+    [Fact]
     public async Task CreatePersonAsync_WithX01Guid_SetsNoEligibility()
     {
         var electionGuid = Guid.NewGuid();
