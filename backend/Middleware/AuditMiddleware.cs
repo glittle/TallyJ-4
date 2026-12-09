@@ -1,14 +1,17 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using Backend;
 using Backend.DTOs.Security;
 using Backend.Helpers;
 using Backend.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Backend.Middleware;
 
 /// <summary>
 /// Middleware that records successful mutating API calls into <see cref="ISecurityAuditService"/>.
-/// Auth paths that already emit typed security events are skipped to avoid duplicates.
+/// The row is written after the response is sent. Auth paths that already emit
+/// typed security events are skipped to avoid duplicates.
 /// </summary>
 public class AuditMiddleware
 {
@@ -21,23 +24,54 @@ public class AuditMiddleware
         _logger = logger;
     }
 
-    public async Task InvokeAsync(HttpContext context, ISecurityAuditService securityAuditService)
+    public async Task InvokeAsync(HttpContext context, IServiceScopeFactory scopeFactory)
     {
         var shouldLog = ShouldLogRequest(context);
+        await _next(context);
 
-        if (shouldLog)
+        if (!shouldLog
+            || context.Response.StatusCode < 200
+            || context.Response.StatusCode >= 300)
         {
-            await _next(context);
+            return;
+        }
 
-            if (context.Response.StatusCode >= 200 && context.Response.StatusCode < 300)
+        CreateSecurityAuditLogDto entry;
+        try
+        {
+            entry = CaptureAuditEntry(context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create operational audit log entry");
+            return;
+        }
+
+        // The ballot (or other mutation) is already saved. Write the operational
+        // row after the response is sent so the client does not wait on it.
+        // A new scope keeps the write off the request DbContext. Failures are
+        // logged here; they are not discarded.
+        var method = context.Request.Method;
+        var path = context.Request.Path.Value ?? "";
+        context.Response.OnCompleted(async () =>
+        {
+            var started = Stopwatch.GetTimestamp();
+            try
             {
-                await LogAuditEntry(context, securityAuditService);
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var audit = scope.ServiceProvider.GetRequiredService<ISecurityAuditService>();
+                await audit.LogSecurityEventAsync(entry);
+                _logger.LogInformation(
+                    "Operational audit write finished in {ElapsedMs} ms for {Method} {Path}",
+                    (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                    method,
+                    path);
             }
-        }
-        else
-        {
-            await _next(context);
-        }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create operational audit log entry");
+            }
+        });
     }
 
     private static bool ShouldLogRequest(HttpContext context)
@@ -63,59 +97,52 @@ public class AuditMiddleware
         return method is "POST" or "PUT" or "DELETE" or "PATCH";
     }
 
-    private async Task LogAuditEntry(HttpContext context, ISecurityAuditService securityAuditService)
+    private static CreateSecurityAuditLogDto CaptureAuditEntry(HttpContext context)
     {
-        try
+        var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    ?? context.User.FindFirst("sub")?.Value;
+
+        Guid? electionGuid = null;
+        var electionGuidClaim = context.User.FindFirst("ElectionGuid")?.Value;
+        if (electionGuidClaim != null && Guid.TryParse(electionGuidClaim, out var eg))
         {
-            var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                        ?? context.User.FindFirst("sub")?.Value;
-
-            Guid? electionGuid = null;
-            var electionGuidClaim = context.User.FindFirst("ElectionGuid")?.Value;
-            if (electionGuidClaim != null && Guid.TryParse(electionGuidClaim, out var eg))
-            {
-                electionGuid = eg;
-            }
-
-            if (!electionGuid.HasValue &&
-                context.Request.RouteValues.TryGetValue("electionGuid", out var routeElectionGuid) &&
-                Guid.TryParse(routeElectionGuid?.ToString(), out var parsedElectionGuid))
-            {
-                electionGuid = parsedElectionGuid;
-            }
-
-            var computerCode = context.Request.Headers["X-Computer-Code"].FirstOrDefault();
-            var metadata = new Dictionary<string, string>();
-            if (!string.IsNullOrWhiteSpace(computerCode))
-            {
-                metadata["computerCode"] = computerCode;
-            }
-
-            if (context.Request.RouteValues.TryGetValue("locationGuid", out var routeLocationGuid) &&
-                Guid.TryParse(routeLocationGuid?.ToString(), out var locationGuid))
-            {
-                metadata["locationGuid"] = locationGuid.ToString();
-            }
-
-            var details = $"{context.Request.Method} {context.Request.Path}{context.Request.QueryString}";
-            var ipAddress = context.GetClientIpAddress();
-            var userAgent = context.Request.Headers.UserAgent.FirstOrDefault();
-
-            await securityAuditService.LogSecurityEventAsync(new CreateSecurityAuditLogDto
-            {
-                EventType = SecurityEventType.OperationalActivity,
-                UserId = userId,
-                ElectionGuid = electionGuid,
-                IpAddress = ipAddress,
-                UserAgent = userAgent,
-                Details = details,
-                Severity = SecurityEventSeverity.Info,
-                Metadata = metadata.Count > 0 ? metadata : null
-            });
+            electionGuid = eg;
         }
-        catch (Exception ex)
+
+        if (!electionGuid.HasValue &&
+            context.Request.RouteValues.TryGetValue("electionGuid", out var routeElectionGuid) &&
+            Guid.TryParse(routeElectionGuid?.ToString(), out var parsedElectionGuid))
         {
-            _logger.LogError(ex, "Failed to create operational audit log entry");
+            electionGuid = parsedElectionGuid;
         }
+
+        var computerCode = context.Request.Headers["X-Computer-Code"].FirstOrDefault();
+        var metadata = new Dictionary<string, string>();
+        if (!string.IsNullOrWhiteSpace(computerCode))
+        {
+            metadata["computerCode"] = computerCode;
+        }
+
+        if (context.Request.RouteValues.TryGetValue("locationGuid", out var routeLocationGuid) &&
+            Guid.TryParse(routeLocationGuid?.ToString(), out var locationGuid))
+        {
+            metadata["locationGuid"] = locationGuid.ToString();
+        }
+
+        var details = $"{context.Request.Method} {context.Request.Path}{context.Request.QueryString}";
+        var ipAddress = context.GetClientIpAddress();
+        var userAgent = context.Request.Headers.UserAgent.FirstOrDefault();
+
+        return new CreateSecurityAuditLogDto
+        {
+            EventType = SecurityEventType.OperationalActivity,
+            UserId = userId,
+            ElectionGuid = electionGuid,
+            IpAddress = ipAddress,
+            UserAgent = userAgent,
+            Details = details,
+            Severity = SecurityEventSeverity.Info,
+            Metadata = metadata.Count > 0 ? metadata : null
+        };
     }
 }

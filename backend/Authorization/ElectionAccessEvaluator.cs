@@ -45,8 +45,15 @@ public interface IElectionAccessEvaluator
     /// a database read. Guest tellers pass only
     /// <see cref="ElectionAccessPolicies.ElectionAccess"/>, and only for the
     /// election guid on their token.
+    /// When <paramref name="lookupElectionRow"/> is false, the election row is
+    /// not queried and <see cref="ElectionAccessOutcome.ElectionExists"/> stays
+    /// false. Callers that treat a missing row as success must pass true.
     /// </summary>
-    Task<ElectionAccessOutcome> EvaluateAsync(ClaimsPrincipal user, Guid electionGuid, string policyName);
+    Task<ElectionAccessOutcome> EvaluateAsync(
+        ClaimsPrincipal user,
+        Guid electionGuid,
+        string policyName,
+        bool lookupElectionRow = true);
 
     /// <summary>
     /// True when <see cref="EvaluateAsync"/> allows
@@ -114,14 +121,21 @@ public class ElectionAccessEvaluator : IElectionAccessEvaluator
             return false;
         }
 
-        var outcome = await EvaluateAsync(user, electionGuid, ElectionAccessPolicies.ElectionAccess);
+        // Hub joins only need Allowed. The election-row query is for route
+        // handlers that succeed when the row is missing so the action can 404.
+        var outcome = await EvaluateAsync(
+            user,
+            electionGuid,
+            ElectionAccessPolicies.ElectionAccess,
+            lookupElectionRow: false);
         return outcome.Allowed;
     }
 
     public async Task<ElectionAccessOutcome> EvaluateAsync(
         ClaimsPrincipal user,
         Guid electionGuid,
-        string policyName)
+        string policyName,
+        bool lookupElectionRow = true)
     {
         if (IsOnlineVoter(user))
         {
@@ -130,7 +144,7 @@ public class ElectionAccessEvaluator : IElectionAccessEvaluator
             return new ElectionAccessOutcome(false, false);
         }
 
-        var electionExists = await _context.Elections
+        var electionExists = lookupElectionRow && await _context.Elections
             .AsNoTracking()
             .AnyAsync(e => e.ElectionGuid == electionGuid);
 

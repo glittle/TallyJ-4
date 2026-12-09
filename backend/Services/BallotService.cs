@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Backend.Context;
 using Backend.Entities;
 using Backend.Enumerations;
@@ -107,17 +108,35 @@ public class BallotService : IBallotService
     /// </summary>
     public async Task<BallotDto> CreateBallotAsync(CreateBallotDto createDto)
     {
-        await ElectionFinalizedWriteGuard.ThrowIfLockedAsync(_context, createDto.ElectionGuid);
+        var readStarted = Stopwatch.GetTimestamp();
+        // One round trip: stage (finalized lock), location, and the next
+        // number at this computer. The number stays the max already stored
+        // for that location and computer, then one. Other computers and
+        // online rows are not renumbered.
+        var placement = await _context.Locations
+            .Where(l => l.LocationGuid == createDto.LocationGuid
+                && l.ElectionGuid == createDto.ElectionGuid)
+            .Select(l => new
+            {
+                Location = l,
+                Stage = l.Election.ElectionStage,
+                MaxNum = l.Ballots
+                    .Where(b => b.ComputerCode == createDto.ComputerCode)
+                    .Max(b => (int?)b.BallotNumAtComputer)
+            })
+            .FirstOrDefaultAsync();
 
-        var location = await _context.Locations.FirstOrDefaultAsync(l =>
-            l.LocationGuid == createDto.LocationGuid
-            && l.ElectionGuid == createDto.ElectionGuid);
-
-        if (location == null)
+        if (placement == null)
         {
+            // A missing location still checks the lock first, so a finalized
+            // election is not reported as "location not found".
+            await ElectionFinalizedWriteGuard.ThrowIfLockedAsync(_context, createDto.ElectionGuid);
             throw new InvalidOperationException("Location not found");
         }
 
+        ElectionFinalizedWriteGuard.ThrowIfLocked(placement.Stage);
+
+        var location = placement.Location;
         if (location.LocationTypeEnum == LocationType.Online)
         {
             throw new InvalidOperationException(
@@ -130,12 +149,8 @@ public class BallotService : IBallotService
                 "Ballots cannot be created at the Imported location");
         }
 
-        var nextBallotNum = await _context.Ballots
-            .AsNoTracking()
-            .Where(b => b.LocationGuid == location.LocationGuid && b.ComputerCode == createDto.ComputerCode)
-            .MaxAsync(b => (int?)b.BallotNumAtComputer) ?? 0;
-
-        nextBallotNum++;
+        var nextBallotNum = (placement.MaxNum ?? 0) + 1;
+        var readMs = ElapsedMilliseconds(readStarted);
 
         var now = DateTimeOffset.UtcNow;
         var ballot = new Ballot
@@ -155,15 +170,25 @@ public class BallotService : IBallotService
 
         ballot.Location = location;
         _context.Ballots.Add(ballot);
+        var saveStarted = Stopwatch.GetTimestamp();
         await _context.SaveChangesAsync();
+        var saveMs = ElapsedMilliseconds(saveStarted);
 
-        _logger.LogInformation("Created ballot {BallotGuid} - {BallotCode} at location {LocationGuid}",
-            ballot.BallotGuid, ballot.BallotCode, ballot.LocationGuid);
+        _logger.LogInformation(
+            "Created ballot {BallotGuid} at location {LocationGuid} for election {ElectionGuid} (read {ReadMs} ms, save {SaveMs} ms)",
+            ballot.BallotGuid,
+            ballot.LocationGuid,
+            createDto.ElectionGuid,
+            readMs,
+            saveMs);
 
         // A new paper ballot has no votes. Map the row already in hand
         // instead of reloading it with vote and person includes.
         return MapToBallotDto(ballot);
     }
+
+    private static long ElapsedMilliseconds(long started) =>
+        (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
     /// <summary>
     /// Teller names, and status when Review is not holding the ballot.

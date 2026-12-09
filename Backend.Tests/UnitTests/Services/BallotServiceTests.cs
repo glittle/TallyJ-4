@@ -261,6 +261,62 @@ public class BallotServiceTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task CreateBallotAsync_NumbersByComputer_IgnoresOtherComputers()
+    {
+        Context.Ballots.Add(new Ballot
+        {
+            RowId = 2,
+            BallotGuid = Guid.NewGuid(),
+            LocationGuid = LocationGuid,
+            StatusCode = BallotStatus.Ok,
+            ComputerCode = "OL",
+            BallotNumAtComputer = 40,
+            BallotCode = "OL40",
+            RowVersion = new byte[8]
+        });
+        await Context.SaveChangesAsync();
+
+        var otherComputer = await _service.CreateBallotAsync(new CreateBallotDto
+        {
+            ElectionGuid = ElectionGuid,
+            LocationGuid = LocationGuid,
+            ComputerCode = "B",
+            Teller1 = "Ada"
+        });
+        var sameComputer = await _service.CreateBallotAsync(new CreateBallotDto
+        {
+            ElectionGuid = ElectionGuid,
+            LocationGuid = LocationGuid,
+            ComputerCode = "A",
+            Teller1 = "Ada"
+        });
+
+        Assert.Equal(1, otherComputer.BallotNumAtComputer);
+        Assert.Equal("B1", otherComputer.BallotCode);
+        Assert.Equal(2, sameComputer.BallotNumAtComputer);
+        Assert.Equal("A2", sameComputer.BallotCode);
+        Assert.Equal(1, Context.Locations.Count(l => l.ElectionGuid == ElectionGuid));
+    }
+
+    [Fact]
+    public async Task CreateBallotAsync_FinalizedElection_MissingLocation_StillThrowsLocked()
+    {
+        SetElectionStage(ElectionStage.Finalized);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.CreateBallotAsync(new CreateBallotDto
+            {
+                ElectionGuid = ElectionGuid,
+                LocationGuid = Guid.NewGuid(),
+                ComputerCode = "B",
+                Teller1 = "Ada"
+            }));
+
+        Assert.Equal(ElectionStageMessageKeys.FinalizedWriteBlocked, ex.Message);
+        Assert.Equal(1, Context.Ballots.Count());
+    }
+
+    [Fact]
     public async Task CreateBallotAsync_FinalizedElection_Throws()
     {
         SetElectionStage(ElectionStage.Finalized);

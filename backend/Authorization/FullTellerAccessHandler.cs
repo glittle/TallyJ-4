@@ -29,10 +29,12 @@ public class FullTellerAccessHandler : AuthorizationHandler<FullTellerAccessRequ
 
         if (context.Resource is Guid resourceElectionGuid)
         {
+            // This branch uses Allowed only. Skip the election-row query.
             var resourceOutcome = await _evaluator.EvaluateAsync(
                 user,
                 resourceElectionGuid,
-                ElectionAccessPolicies.FullTellerAccess);
+                ElectionAccessPolicies.FullTellerAccess,
+                lookupElectionRow: false);
             if (resourceOutcome.Allowed)
             {
                 context.Succeed(requirement);

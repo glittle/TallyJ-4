@@ -246,6 +246,9 @@ describe("BallotManagementPage", () => {
     vi.spyOn(usePeopleStore(), "initializePeopleCache").mockResolvedValue(
       undefined,
     );
+    vi.spyOn(usePeopleStore(), "initializeSignalR").mockResolvedValue(
+      undefined,
+    );
     vi.spyOn(ballotStore, "fetchBallots").mockResolvedValue(undefined);
     vi.spyOn(locationStore, "fetchLocations").mockResolvedValue(undefined);
     vi.spyOn(ballotStore, "initializeSignalR").mockResolvedValue(undefined);
@@ -288,6 +291,7 @@ describe("BallotManagementPage", () => {
     expect(ballotStore.fetchBallots).toHaveBeenCalledWith("test-election-guid");
     expect(ballotStore.initializeSignalR).toHaveBeenCalled();
     expect(ballotStore.joinElection).toHaveBeenCalledWith("test-election-guid");
+    expect(usePeopleStore().initializeSignalR).toHaveBeenCalled();
   });
 
   it("creates a new ballot and opens the drawer with the same header as an existing ballot", async () => {
@@ -307,6 +311,8 @@ describe("BallotManagementPage", () => {
     const panel = wrapper.findComponent({ name: "BallotEntryPanel" });
     expect(panel.exists()).toBe(true);
     expect(panel.props("showMetadata")).toBe(true);
+    expect(panel.props("manageBallotSignalR")).toBe(false);
+    expect(panel.props("managePeopleSignalR")).toBe(false);
   });
 
   it("shows the metadata header when opening an existing ballot", async () => {

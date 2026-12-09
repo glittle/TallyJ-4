@@ -243,12 +243,15 @@ onMounted(async () => {
 
   listLoading.value = true;
   try {
-    // Search names are needed when the drawer opens. Start them with the
-    // list instead of after the teller clicks Add Ballot.
+    // Search names and person-name events are needed when the drawer opens.
+    // Start them with the list instead of after the teller clicks Add Ballot.
     void peopleStore.initializePeopleCache(electionGuid.value).catch(() => {
       // The drawer reports a cache failure if it is still empty when opened.
     });
     await ballotStore.initializeSignalR();
+    // Bind person events on the Front Desk connection the ballot store just
+    // opened. Starting this earlier races a second hub connection.
+    void peopleStore.initializeSignalR();
     await Promise.all([
       locationStore.fetchLocations(electionGuid.value),
       ballotStore.fetchBallots(electionGuid.value),
@@ -566,6 +569,7 @@ function handleLocationChange(locationGuid: string | null) {
         :election-guid="electionGuid"
         :ballot-guid="drawerBallotGuid"
         :manage-ballot-signal-r="false"
+        :manage-people-signal-r="false"
         :has-keyboard-teller="hasKeyboardTeller"
         @ballot-created="handleBallotCreatedFromEntry"
         @ballot-deleted="handleBallotDeletedFromEntry"

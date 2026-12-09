@@ -31,10 +31,12 @@ public class ElectionAccessHandler : AuthorizationHandler<ElectionAccessRequirem
 
         if (context.Resource is Guid resourceElectionGuid)
         {
+            // This branch uses Allowed only. Skip the election-row query.
             var resourceOutcome = await _evaluator.EvaluateAsync(
                 user,
                 resourceElectionGuid,
-                ElectionAccessPolicies.ElectionAccess);
+                ElectionAccessPolicies.ElectionAccess,
+                lookupElectionRow: false);
             if (resourceOutcome.Allowed)
             {
                 context.Succeed(requirement);

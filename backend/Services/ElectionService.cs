@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using Backend.Configuration;
 using Backend.Context;
@@ -134,39 +135,42 @@ public class ElectionService : IElectionService
     /// <returns>An ElectionDto containing the election information, or null if not found.</returns>
     public async Task<ElectionDto?> GetElectionByGuidAsync(Guid electionGuid)
     {
-        var election = await _context.Elections
+        var started = Stopwatch.GetTimestamp();
+        var loaded = await _context.Elections
             .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.ElectionGuid == electionGuid);
+            .Where(e => e.ElectionGuid == electionGuid)
+            .Select(e => new
+            {
+                Election = e,
+                LockedUntil = _context.TellerLoginLockouts
+                    .Where(row => row.ElectionGuid == e.ElectionGuid)
+                    .Select(row => (DateTimeOffset?)row.LockedUntil)
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync();
 
-        if (election == null)
+        if (loaded == null)
         {
             return null;
         }
 
-        var dto = MapToElectionDto(election);
-        dto.TellerLoginLockedUntil = await ActiveTellerLoginLockUntilAsync(electionGuid);
+        var dto = MapToElectionDto(loaded.Election);
+        dto.TellerLoginLockedUntil = loaded.LockedUntil is DateTimeOffset until && until > DateTimeOffset.UtcNow
+            ? until
+            : null;
+        var paidStarted = Stopwatch.GetTimestamp();
         if (_paidChannelStatus != null)
         {
             await _paidChannelStatus.ApplyAsync(electionGuid, dto);
         }
 
+        _logger.LogInformation(
+            "Loaded election {ElectionGuid} in {ElapsedMs} ms (paid channels {PaidMs} ms)",
+            electionGuid,
+            (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+            (long)Stopwatch.GetElapsedTime(paidStarted).TotalMilliseconds);
+
         return dto;
-    }
-
-    private async Task<DateTimeOffset?> ActiveTellerLoginLockUntilAsync(Guid electionGuid)
-    {
-        var lockedUntil = await _context.TellerLoginLockouts
-            .AsNoTracking()
-            .Where(row => row.ElectionGuid == electionGuid)
-            .Select(row => row.LockedUntil)
-            .FirstOrDefaultAsync();
-
-        if (lockedUntil is DateTimeOffset until && until > DateTimeOffset.UtcNow)
-        {
-            return until;
-        }
-
-        return null;
     }
 
     /// <summary>

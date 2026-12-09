@@ -1,4 +1,5 @@
-﻿using Backend.Authorization;
+﻿using System.Diagnostics;
+using Backend.Authorization;
 using Backend.DTOs.Ballots;
 using Backend.Models;
 using Backend.Services;
@@ -82,7 +83,15 @@ public class BallotsController : ControllerBase
     {
         try
         {
+            var started = Stopwatch.GetTimestamp();
             var ballot = await _ballotService.CreateBallotAsync(createDto);
+            var accessMs = HttpContext.Items[RequireElectionAccessFilter.ElapsedMillisecondsItemKey];
+            _logger.LogInformation(
+                "createBallot election {ElectionGuid} ballot {BallotGuid} action {ActionMs} ms, access {AccessMs} ms",
+                createDto.ElectionGuid,
+                ballot.BallotGuid,
+                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                accessMs ?? -1);
 
             return CreatedAtAction(
                 nameof(GetBallot),

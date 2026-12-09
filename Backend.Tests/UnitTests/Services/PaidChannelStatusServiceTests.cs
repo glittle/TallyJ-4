@@ -4,6 +4,7 @@ using Backend.Entities;
 using Backend.Enumerations;
 using Backend.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
 namespace Backend.Tests.UnitTests.Services;
@@ -125,6 +126,36 @@ public class PaidChannelStatusServiceTests : ServiceTestBase
         var dto = await ApplyAsync();
 
         Assert.Null(dto.PaidChannelBlockReason);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ReusesCachedStatusUntilTheLifetimeEnds()
+    {
+        Context.ElectionSendControls.Add(new ElectionSendControl
+        {
+            ElectionGuid = _electionId,
+            SendsFrozen = true
+        });
+        await Context.SaveChangesAsync();
+
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = new PaidChannelStatusService(
+            Context,
+            new FixedClock(),
+            Options.Create(new AntiAbuseOptions()),
+            cache);
+
+        var first = new ElectionDto { Name = "Co-owned election" };
+        await service.ApplyAsync(_electionId, first);
+        Assert.Equal(PaidChannelStatus.Frozen, first.PaidChannelBlockReason);
+
+        var control = await Context.ElectionSendControls.SingleAsync();
+        control.SendsFrozen = false;
+        await Context.SaveChangesAsync();
+
+        var second = new ElectionDto { Name = "Co-owned election" };
+        await service.ApplyAsync(_electionId, second);
+        Assert.Equal(PaidChannelStatus.Frozen, second.PaidChannelBlockReason);
     }
 
     private async Task<ElectionDto> ApplyAsync()

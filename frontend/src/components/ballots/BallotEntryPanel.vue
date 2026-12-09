@@ -137,6 +137,7 @@ async function loadBallotData() {
 }
 
 let unsubscribePersonUpdated: (() => void) | undefined;
+let panelDisposed = false;
 
 function subscribeToPersonUpdates() {
   unsubscribePersonUpdated = peopleStore.onPersonUpdated((data) => {
@@ -149,32 +150,35 @@ function subscribeToPersonUpdates() {
   });
 }
 
-onMounted(async () => {
-  try {
-    const peopleReady = (async () => {
-      if (!props.managePeopleSignalR) {
-        return;
-      }
+onMounted(() => {
+  // The ballot createBallot already returned is shown from the store.
+  // Hub joins stay off that path: a slow JoinElection must not hold the drawer.
+  void loadBallotData();
+  if (props.managePeopleSignalR) {
+    void (async () => {
       await peopleStore.initializeSignalR();
       await peopleStore.joinElection(props.electionGuid);
       subscribeToPersonUpdates();
     })();
-    const ballotReady = (async () => {
-      if (!props.manageBallotSignalR) {
-        return;
+  } else {
+    // The ballots page already joined FrontDesk. Subscribe for name toasts
+    // without joining again or leaving that group when the drawer closes.
+    void peopleStore.initializeSignalR().then(() => {
+      if (!panelDisposed) {
+        subscribeToPersonUpdates();
       }
+    });
+  }
+  if (props.manageBallotSignalR) {
+    void (async () => {
       await ballotStore.initializeSignalR();
       await ballotStore.joinElection(props.electionGuid);
     })();
-    // Person-hub join is for live name updates. It must not delay the ballot
-    // that createBallot already returned.
-    await Promise.all([loadBallotData(), peopleReady, ballotReady]);
-  } catch (_error) {
-    showErrorMessage(t("ballots.loadError"));
   }
 });
 
 onUnmounted(async () => {
+  panelDisposed = true;
   unsubscribePersonUpdated?.();
   unsubscribePersonUpdated = undefined;
 

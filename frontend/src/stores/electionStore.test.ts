@@ -313,6 +313,29 @@ describe("Election Store", () => {
       expect(electionStore.error).toBeTruthy();
     });
 
+    it("shares one in-flight request for the same election", async () => {
+      const { electionService } = vi.mocked(
+        await import("../services/electionService"),
+        true,
+      );
+      let resolveLoad: (election: ElectionDto) => void = () => undefined;
+      electionService.getById.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveLoad = resolve;
+          }),
+      );
+
+      const first = electionStore.fetchElectionById("1");
+      const second = electionStore.fetchElectionById("1");
+
+      expect(electionService.getById).toHaveBeenCalledTimes(1);
+      const election = { electionGuid: "1", name: "Once" } as ElectionDto;
+      resolveLoad(election);
+      await expect(first).resolves.toEqual(election);
+      await expect(second).resolves.toEqual(election);
+    });
+
     it("keeps the current election when refreshing that same election fails", async () => {
       const { electionService } = vi.mocked(
         await import("../services/electionService"),
