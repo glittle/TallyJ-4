@@ -260,4 +260,75 @@ public class LocationServiceTests : ServiceTestBase
         Assert.Contains("cannot be deleted", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Single(Context.Locations.Where(l => l.LocationGuid == locationGuid));
     }
+
+    [Fact]
+    public async Task GetLocationsByElectionAsync_CountsEveryBallotAtTheLocation_IgnoresStoredColumn()
+    {
+        var hall = AddLocation("Main Hall", storedBallotsCollected: 0);
+        AddBallot(hall.LocationGuid, BallotStatus.Ok, 1);
+        AddBallot(hall.LocationGuid, BallotStatus.Ok, 2);
+        AddBallot(hall.LocationGuid, BallotStatus.TooFew, 3);
+        await Context.SaveChangesAsync();
+
+        var page = await _service.GetLocationsByElectionAsync(ElectionGuid);
+        var row = Assert.Single(page.Items, l => l.LocationGuid == hall.LocationGuid);
+
+        Assert.Equal(3, row.BallotsCollected);
+
+        var single = await _service.GetLocationByGuidAsync(hall.LocationGuid);
+        Assert.NotNull(single);
+        Assert.Equal(3, single.BallotsCollected);
+
+        var stored = Context.Locations.Single(l => l.LocationGuid == hall.LocationGuid);
+        Assert.Equal(0, stored.BallotsCollected);
+    }
+
+    [Fact]
+    public async Task GetLocationsByElectionAsync_DoesNotCountBallotsFromAnotherLocation()
+    {
+        var hall = AddLocation("Main Hall", storedBallotsCollected: 99);
+        var other = AddLocation("Side Room", storedBallotsCollected: 99);
+        AddBallot(hall.LocationGuid, BallotStatus.Ok, 1);
+        AddBallot(other.LocationGuid, BallotStatus.Ok, 1);
+        AddBallot(other.LocationGuid, BallotStatus.Review, 2);
+        await Context.SaveChangesAsync();
+
+        var page = await _service.GetLocationsByElectionAsync(ElectionGuid);
+        var hallRow = Assert.Single(page.Items, l => l.LocationGuid == hall.LocationGuid);
+        var otherRow = Assert.Single(page.Items, l => l.LocationGuid == other.LocationGuid);
+
+        Assert.Equal(1, hallRow.BallotsCollected);
+        Assert.Equal(2, otherRow.BallotsCollected);
+
+        Assert.Equal(99, Context.Locations.Single(l => l.LocationGuid == hall.LocationGuid).BallotsCollected);
+        Assert.Equal(99, Context.Locations.Single(l => l.LocationGuid == other.LocationGuid).BallotsCollected);
+    }
+
+    private Location AddLocation(string name, int? storedBallotsCollected)
+    {
+        var location = new Location
+        {
+            LocationGuid = Guid.NewGuid(),
+            ElectionGuid = ElectionGuid,
+            Name = name,
+            LocationTallyStatus = LocationTallyStatus.NotStarted,
+            BallotsCollected = storedBallotsCollected,
+            SortOrder = Context.Locations.Count() + 1
+        };
+        Context.Locations.Add(location);
+        return location;
+    }
+
+    private void AddBallot(Guid locationGuid, BallotStatus status, int ballotNum)
+    {
+        Context.Ballots.Add(new Ballot
+        {
+            LocationGuid = locationGuid,
+            BallotGuid = Guid.NewGuid(),
+            StatusCode = status,
+            ComputerCode = "A",
+            BallotNumAtComputer = ballotNum,
+            RowVersion = new byte[8]
+        });
+    }
 }

@@ -52,6 +52,7 @@ public class LocationService : ILocationService
             .ToListAsync();
 
         var locationDtos = locations.Select(l => MapToLocationDto(l)).ToList();
+        await ApplyEnteredBallotCountsAsync(locationDtos);
 
         _logger.LogInformation(
             "Retrieved {Count} locations for election {ElectionGuid} (page {PageNumber} of {TotalPages})",
@@ -82,6 +83,7 @@ public class LocationService : ILocationService
         }
 
         var locationDto = MapToLocationDto(location);
+        await ApplyEnteredBallotCountsAsync([locationDto]);
 
         _logger.LogInformation("Retrieved location {LocationGuid}: {LocationName}", locationGuid, location.Name);
 
@@ -109,6 +111,7 @@ public class LocationService : ILocationService
         await _context.SaveChangesAsync();
 
         var locationDto = MapToLocationDto(location);
+        await ApplyEnteredBallotCountsAsync([locationDto]);
 
         _logger.LogInformation("Successfully created location {LocationGuid}: {LocationName}", location.LocationGuid, location.Name);
 
@@ -156,6 +159,7 @@ public class LocationService : ILocationService
         await _context.SaveChangesAsync();
 
         var locationDto = MapToLocationDto(location);
+        await ApplyEnteredBallotCountsAsync([locationDto]);
 
         _logger.LogInformation("Successfully updated location {LocationGuid}: {LocationName}", location.LocationGuid, location.Name);
 
@@ -199,6 +203,33 @@ public class LocationService : ILocationService
 
     // Explicit mapping helpers (replaces what was previously hidden in Mapster profiles).
     // These make the field renames and type conversions completely visible.
+
+    /// <summary>
+    /// Replaces the stored <see cref="Location.BallotsCollected"/> value on each
+    /// DTO with a count of ballots at that location. One grouped query for the
+    /// whole page. Every status is included, matching
+    /// <c>TallyService.GetMonitorInfoAsync</c> (<c>l.Ballots.Count()</c>).
+    /// </summary>
+    private async Task ApplyEnteredBallotCountsAsync(IReadOnlyList<LocationDto> locationDtos)
+    {
+        if (locationDtos.Count == 0)
+        {
+            return;
+        }
+
+        var locationGuids = locationDtos.Select(l => l.LocationGuid).ToList();
+        var counts = await _context.Ballots
+            .AsNoTracking()
+            .Where(b => locationGuids.Contains(b.LocationGuid))
+            .GroupBy(b => b.LocationGuid)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count);
+
+        foreach (var dto in locationDtos)
+        {
+            dto.BallotsCollected = counts.TryGetValue(dto.LocationGuid, out var count) ? count : 0;
+        }
+    }
 
     private static LocationDto MapToLocationDto(Location location)
     {

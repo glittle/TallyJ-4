@@ -73,6 +73,21 @@ Monitor "Ballots entered" for a location is every ballot at that location, the s
 
 **Rejected alternative:** count only Ok ballots on the presentation screen. Rejected — a Too Few ballot was still received, and the screen then showed 1 ballot for an election that received 3.
 
+## Voting Locations Ballots Entered matches the monitor
+
+**Status:** active  
+**Evidence:** confirmed (issue #512; `Location.BallotsCollected` is written on location create, import, and test reset only)  
+**Source:** issue #512  
+**Revisit when:** ballot create/delete starts maintaining `Location.BallotsCollected`, or the monitor stops counting non-Ok ballots
+
+The Voting Locations page shows the same count as Election Monitor for that location: ballots whose `LocationGuid` is the location, every status. The locations list fills `LocationDto.BallotsCollected` on read with one grouped query for the page. The stored `Location.BallotsCollected` column is set to 0 on create, copied on import, and cleared on test reset. Ballot create and delete do not update it, so the list must not return that stored value.
+
+The locations page loads that list when it opens. It does not subscribe to ballot SignalR. A reload or a return to the page reads the computed count. Ballots are hard-deleted, so the next read no longer includes them.
+
+**Rejected alternative:** increment `BallotsCollected` when a ballot is created or deleted. Rejected — rows already in the database are stale, and a second write on every ballot is another place the locations page and the monitor can drift.
+
+**Rejected alternative:** count only Ok ballots on the locations page. Rejected — the monitor counts Too Few and other non-Ok ballots, and the two screens would disagree again.
+
 ## Area turnout counts every received ballot
 
 **Status:** active  
