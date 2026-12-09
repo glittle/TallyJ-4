@@ -48,7 +48,10 @@ public class LocationDto
     public int? SortOrder { get; set; }
 
     /// <summary>
-    /// The number of ballots collected at this location.
+    /// Ballots entered at this location. Every ballot whose LocationGuid is
+    /// this location, including non-Ok statuses — the same count Election
+    /// Monitor uses. Filled in when the location is read. The stored
+    /// Location.BallotsCollected column is not updated on ballot create/delete.
     /// </summary>
     public int? BallotsCollected { get; set; }
 
