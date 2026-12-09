@@ -39,8 +39,8 @@ public class LocationService : ILocationService
         int pageSize = 50)
     {
         var query = _context.Locations
-            .Where(l => l.ElectionGuid == electionGuid)
-            .AsQueryable();
+            .AsNoTracking()
+            .Where(l => l.ElectionGuid == electionGuid);
 
         var totalCount = await query.CountAsync();
 
@@ -71,6 +71,7 @@ public class LocationService : ILocationService
     public async Task<LocationDto?> GetLocationByGuidAsync(Guid locationGuid)
     {
         var location = await _context.Locations
+            .AsNoTracking()
             .Where(l => l.LocationGuid == locationGuid)
             .FirstOrDefaultAsync();
 

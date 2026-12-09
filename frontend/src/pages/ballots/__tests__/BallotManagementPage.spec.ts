@@ -5,6 +5,7 @@ import { createI18n } from "vue-i18n";
 import BallotManagementPage from "../BallotManagementPage.vue";
 import { useBallotStore } from "@/stores/ballotStore";
 import { useLocationStore } from "@/stores/locationStore";
+import { usePeopleStore } from "@/stores/peopleStore";
 import type { BallotSummaryDto } from "@/utils/ballotSummary";
 import { computerFilterValue } from "@/utils/ballotViewFilter";
 import { setComputerCode } from "@/utils/computerCodeStorage";
@@ -242,6 +243,9 @@ describe("BallotManagementPage", () => {
     ballotStore.ballots = mockBallots;
     ballotStore.loading = false;
 
+    vi.spyOn(usePeopleStore(), "initializePeopleCache").mockResolvedValue(
+      undefined,
+    );
     vi.spyOn(ballotStore, "fetchBallots").mockResolvedValue(undefined);
     vi.spyOn(locationStore, "fetchLocations").mockResolvedValue(undefined);
     vi.spyOn(ballotStore, "initializeSignalR").mockResolvedValue(undefined);

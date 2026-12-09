@@ -66,8 +66,11 @@ export const useLocationStore = defineStore("location", () => {
     electionGuid: string,
     pageNumber = 1,
     pageSize = 50,
+    options?: { silent?: boolean },
   ) {
-    loading.value = true;
+    if (!options?.silent) {
+      loading.value = true;
+    }
     error.value = null;
     try {
       const response = await locationService.getAll(
@@ -119,7 +122,6 @@ export const useLocationStore = defineStore("location", () => {
   }
 
   async function createLocation(electionGuid: string, dto: CreateLocationDto) {
-    loading.value = true;
     error.value = null;
     try {
       const location = await locationService.create(electionGuid, dto);
@@ -131,8 +133,6 @@ export const useLocationStore = defineStore("location", () => {
     } catch (e: any) {
       error.value = e.message || "Failed to create location";
       throw e;
-    } finally {
-      loading.value = false;
     }
   }
 
@@ -141,7 +141,6 @@ export const useLocationStore = defineStore("location", () => {
     locationGuid: string,
     dto: UpdateLocationDto,
   ) {
-    loading.value = true;
     error.value = null;
     try {
       const location = await locationService.update(
@@ -165,13 +164,10 @@ export const useLocationStore = defineStore("location", () => {
     } catch (e: any) {
       error.value = e.message || "Failed to update location";
       throw e;
-    } finally {
-      loading.value = false;
     }
   }
 
   async function deleteLocation(electionGuid: string, locationGuid: string) {
-    loading.value = true;
     error.value = null;
     try {
       await locationService.delete(electionGuid, locationGuid);
@@ -189,8 +185,6 @@ export const useLocationStore = defineStore("location", () => {
     } catch (e: any) {
       error.value = e.message || "Failed to delete location";
       throw e;
-    } finally {
-      loading.value = false;
     }
   }
 

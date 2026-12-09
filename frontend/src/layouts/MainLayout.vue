@@ -9,7 +9,7 @@ import AppHeader from "../components/AppHeader.vue";
 import AppSidebar from "../components/AppSidebar.vue";
 import OwnerRestrictionBanner from "../components/common/OwnerRestrictionBanner.vue";
 import TestElectionBanner from "../components/common/TestElectionBanner.vue";
-import { useElectionStore } from "../stores/electionStore";
+import { sameElectionGuid, useElectionStore } from "../stores/electionStore";
 import { useNavUiStore } from "../stores/navUiStore";
 
 const { t } = useI18n();
@@ -47,20 +47,24 @@ const asideWidth = computed(() =>
 watch(
   () => route.params.id as string | undefined,
   (newId) => {
-    if (!newId) {
-      void electionStore.ensureActiveElectionHubConnection();
+    if (newId) {
+      // The sidebar skeleton stays until currentElection matches the route.
+      // Hub negotiate/join must not gate that fetch. A failed fetch is not
+      // retried here; only the monitor page retries it.
+      const hubReady = electionStore.setActiveElectionHub(newId);
+      const electionReady = sameElectionGuid(
+        electionStore.currentElection?.electionGuid,
+        newId,
+      )
+        ? Promise.resolve()
+        : electionStore.fetchElectionById(newId).catch(() => {
+            // Individual pages may surface errors; sidebar stays in loading state.
+          });
+      void Promise.all([hubReady, electionReady]);
       return;
     }
 
-    // The hub join can sit on a cold SignalR negotiate. The sidebar only
-    // needs the election record, so this fetch does not wait for the join.
-    // A failed fetch is not retried here. Only the monitor page retries it.
-    void electionStore.setActiveElectionHub(newId);
-    if (electionStore.currentElection?.electionGuid !== newId) {
-      void electionStore.fetchElectionById(newId).catch(() => {
-        // Individual pages may surface errors; sidebar stays in loading state.
-      });
-    }
+    void electionStore.ensureActiveElectionHubConnection();
   },
   { immediate: true },
 );

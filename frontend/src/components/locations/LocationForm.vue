@@ -306,7 +306,11 @@ function handleCancel() {
     <div class="location-form-actions">
       <el-button type="primary" :loading="submitting" @click="handleSubmit">
         {{
-          isEditMode() ? $t("locations.form.save") : $t("locations.form.create")
+          submitting && !isEditMode()
+            ? $t("locations.form.creating")
+            : isEditMode()
+              ? $t("locations.form.save")
+              : $t("locations.form.create")
         }}
       </el-button>
       <el-button @click="handleCancel">{{

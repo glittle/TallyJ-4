@@ -44,13 +44,22 @@ onMounted(async () => {
   await loadLocations();
 });
 
-async function loadLocations() {
+async function loadLocations(options?: { silent?: boolean }) {
   try {
-    await locationStore.fetchLocations(
-      electionGuid,
-      pagination.value.pageNumber,
-      pagination.value.pageSize,
-    );
+    if (options?.silent) {
+      await locationStore.fetchLocations(
+        electionGuid,
+        pagination.value.pageNumber,
+        pagination.value.pageSize,
+        { silent: true },
+      );
+    } else {
+      await locationStore.fetchLocations(
+        electionGuid,
+        pagination.value.pageNumber,
+        pagination.value.pageSize,
+      );
+    }
   } catch (error) {
     showErrorMessage(
       t("locations.error.failedToLoadLocations") +
@@ -78,13 +87,15 @@ function handleLocationDrawerClosed() {
 function handleFormSuccess() {
   showLocationDrawer.value = false;
   editingLocation.value = null;
-  loadLocations();
+  // The store already has the saved row. Refresh in place so the table
+  // overlay does not stay up for a second full read.
+  void loadLocations({ silent: true });
 }
 
 function handleLocationDeleted() {
   showLocationDrawer.value = false;
   editingLocation.value = null;
-  loadLocations();
+  void loadLocations({ silent: true });
 }
 
 function handleSortChange({ prop, order }: any) {

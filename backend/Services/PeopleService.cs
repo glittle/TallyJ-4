@@ -353,12 +353,14 @@ public class PeopleService : IPeopleService
     public async Task<List<PersonDto>> GetAllForBallotEntryAsync(Guid electionGuid)
     {
         var people = await _context.People
+            .AsNoTracking()
             .Where(p => p.ElectionGuid == electionGuid)
             .OrderBy(p => p.LastName)
             .ThenBy(p => p.FirstName)
             .ToListAsync();
 
         var liveVoteCounts = await _context.Votes
+            .AsNoTracking()
             .Where(v => v.PersonGuid != null && v.Ballot.Location.ElectionGuid == electionGuid)
             .GroupBy(v => v.PersonGuid!.Value)
             .Select(g => new { PersonGuid = g.Key, Count = g.Count() })

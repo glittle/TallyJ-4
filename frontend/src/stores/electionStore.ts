@@ -28,7 +28,10 @@ import { notifyElectionStageChanged } from "../utils/electionStageNotice";
 /** How long to suppress remote stage toasts after a local setStage (covers SignalR racing HTTP). */
 const LOCAL_STAGE_NOTIFY_SUPPRESS_MS = 5000;
 
-function sameElectionGuid(a?: string | null, b?: string | null): boolean {
+export function sameElectionGuid(
+  a?: string | null,
+  b?: string | null,
+): boolean {
   return !!a && !!b && a.toLowerCase() === b.toLowerCase();
 }
 
@@ -297,10 +300,12 @@ export const useElectionStore = defineStore("election", () => {
     }
 
     try {
-      const connection = await signalrService.connectToMainHub();
-      // FrontDesk join path only runs when this hub is already connected
-      // (signalrService.joinElection); monitor needs updateOnlineElection.
-      const frontDeskConnection = await signalrService.connectToFrontDeskHub();
+      // Main and Front Desk are independent sockets. Connecting one after
+      // the other made the first election open wait for two handshakes.
+      const [connection, frontDeskConnection] = await Promise.all([
+        signalrService.connectToMainHub(),
+        signalrService.connectToFrontDeskHub(),
+      ]);
 
       connection.on("statusChanged", (data: unknown) => {
         const updateEvent = parseElectionUpdatePayload(data);
@@ -489,7 +494,7 @@ export const useElectionStore = defineStore("election", () => {
 
   async function setActiveElectionHub(electionGuid: string) {
     const previousGuid = getActiveElectionHubGuid();
-    if (previousGuid && previousGuid !== electionGuid) {
+    if (previousGuid && !sameElectionGuid(previousGuid, electionGuid)) {
       await leaveElection(previousGuid);
     }
 
