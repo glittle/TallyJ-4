@@ -17,8 +17,13 @@ namespace Backend.Authorization;
 /// is not a member. Route handlers for <see cref="ElectionAccessPolicies.ElectionAccess"/>
 /// and <see cref="ElectionAccessPolicies.FullTellerAccess"/> succeed when the
 /// row is missing so the action can return 404.
+/// A skipped lookup leaves <see cref="ElectionExists"/> null. That is not a missing row.
 /// </summary>
-public readonly record struct ElectionAccessOutcome(bool Allowed, bool ElectionExists);
+/// <param name="ElectionExists">
+/// True or false after the election row was queried. Null when that query
+/// was skipped, which is not the same as a missing row.
+/// </param>
+public readonly record struct ElectionAccessOutcome(bool Allowed, bool? ElectionExists);
 
 /// <summary>
 /// Shared election membership checks for policies, resource-based
@@ -45,8 +50,16 @@ public interface IElectionAccessEvaluator
     /// a database read. Guest tellers pass only
     /// <see cref="ElectionAccessPolicies.ElectionAccess"/>, and only for the
     /// election guid on their token.
+    /// When <paramref name="lookupElectionRow"/> is false, the election row is
+    /// not queried and <see cref="ElectionAccessOutcome.ElectionExists"/> is
+    /// null. Callers that treat a missing row as success must pass true and
+    /// test for false, not for null.
     /// </summary>
-    Task<ElectionAccessOutcome> EvaluateAsync(ClaimsPrincipal user, Guid electionGuid, string policyName);
+    Task<ElectionAccessOutcome> EvaluateAsync(
+        ClaimsPrincipal user,
+        Guid electionGuid,
+        string policyName,
+        bool lookupElectionRow = true);
 
     /// <summary>
     /// True when <see cref="EvaluateAsync"/> allows
@@ -114,25 +127,36 @@ public class ElectionAccessEvaluator : IElectionAccessEvaluator
             return false;
         }
 
-        var outcome = await EvaluateAsync(user, electionGuid, ElectionAccessPolicies.ElectionAccess);
+        // Hub joins only need Allowed. The election-row query is for route
+        // handlers that succeed when the row is missing so the action can 404.
+        var outcome = await EvaluateAsync(
+            user,
+            electionGuid,
+            ElectionAccessPolicies.ElectionAccess,
+            lookupElectionRow: false);
         return outcome.Allowed;
     }
 
     public async Task<ElectionAccessOutcome> EvaluateAsync(
         ClaimsPrincipal user,
         Guid electionGuid,
-        string policyName)
+        string policyName,
+        bool lookupElectionRow = true)
     {
         if (IsOnlineVoter(user))
         {
-            // Denied for every teller policy. Skip the election query;
-            // ElectionExists stays false because this path did not look.
-            return new ElectionAccessOutcome(false, false);
+            // Denied for every teller policy. This path does not look up the
+            // row, so ElectionExists stays null rather than "missing".
+            return new ElectionAccessOutcome(false, null);
         }
 
-        var electionExists = await _context.Elections
-            .AsNoTracking()
-            .AnyAsync(e => e.ElectionGuid == electionGuid);
+        bool? electionExists = null;
+        if (lookupElectionRow)
+        {
+            electionExists = await _context.Elections
+                .AsNoTracking()
+                .AnyAsync(e => e.ElectionGuid == electionGuid);
+        }
 
         // Guest JWTs carry electionGuid for the passcode they used.
         // Only ElectionAccess honors it, and only for that one election.

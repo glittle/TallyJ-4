@@ -30,3 +30,20 @@ A request is unmatched only when the pipeline never ran an endpoint (framework 4
 The console sink is Serilog. `Serilog:MinimumLevel:Override:System.Net.Http.HttpClient` is Warning. The same category is Warning under `Logging:LogLevel` so a non-Serilog sink does not write it either. Information logs from that category include the full request URL. The IFTTT webhook key is a path segment of that URL, not a query string. `RemoteLogService` records that a webhook is configured and does not write the URL.
 
 **Rejected alternative:** leave the category at Information and redact query strings only. The key would still be logged.
+
+## Operational audit is written after the response
+
+**Status:** active  
+**Evidence:** confirmed  
+**Source:** issue #495  
+**Revisit when:** an operational audit row must exist before the client is told the mutation succeeded
+
+A successful POST, PUT, PATCH, or DELETE still stores one `OperationalActivity` row, except auth and the other paths that already write their own. `AuditMiddleware` captures that row, then registers `Response.OnCompleted`. The insert uses a new scope, so it does not share the request `DbContext` and it does not run before the response is sent. A failure is logged at Error. The response stays successful, which is the same outcome as the previous catch that already swallowed an audit failure.
+
+Create-ballot and election-load timings are Information lines: election and ballot guids, and milliseconds. No names, codes, or addresses. The audit timing line records the matched route template. It does not record the request path. Create ballot reads the location, the finalized stage, and the next number at that computer in one query, then one `SaveChanges`. It does not repair online numbers or load every ballot. A new paper ballot does not send SignalR.
+
+**Reason:** on Azure SQL each `SaveChanges` is its own round trip. Awaiting the audit insert kept Add Ballot, and every other mutation, waiting after the business write had already committed.
+
+**Rejected alternative:** start the insert and do not observe it. A failed write would leave no log line.
+
+**Rejected alternative:** keep the audit insert on the request so the row exists before the 201. Nothing in the product reads that row before returning to the teller, and the extra round trip was part of the multi-second create.

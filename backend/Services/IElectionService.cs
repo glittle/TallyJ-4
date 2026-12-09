@@ -27,6 +27,13 @@ public interface IElectionService
     Task<ElectionDto?> GetElectionByGuidAsync(Guid electionGuid);
 
     /// <summary>
+    /// Same election as <see cref="GetElectionByGuidAsync(Guid)"/>.
+    /// When <paramref name="refreshPaidChannels"/> is true, paid-channel fields
+    /// are loaded again instead of the few-second cache.
+    /// </summary>
+    Task<ElectionDto?> GetElectionByGuidAsync(Guid electionGuid, bool refreshPaidChannels);
+
+    /// <summary>
     /// Retrieves aggregate voter, ballot, and location counts for an election.
     /// </summary>
     /// <param name="electionGuid">The unique identifier of the election.</param>

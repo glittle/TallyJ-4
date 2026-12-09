@@ -31,10 +31,12 @@ public class ElectionAccessHandler : AuthorizationHandler<ElectionAccessRequirem
 
         if (context.Resource is Guid resourceElectionGuid)
         {
+            // This branch uses Allowed only. Skip the election-row query.
             var resourceOutcome = await _evaluator.EvaluateAsync(
                 user,
                 resourceElectionGuid,
-                ElectionAccessPolicies.ElectionAccess);
+                ElectionAccessPolicies.ElectionAccess,
+                lookupElectionRow: false);
             if (resourceOutcome.Allowed)
             {
                 context.Succeed(requirement);
@@ -65,7 +67,8 @@ public class ElectionAccessHandler : AuthorizationHandler<ElectionAccessRequirem
         // route whose guid is a person or a ballot; that guid is usually not
         // an election id, so this branch would succeed without checking the
         // real election. Those actions use RequireElectionAccess.
-        if (outcome.Allowed || !outcome.ElectionExists)
+        // Null means the row was not queried. Only a looked-up miss is a 404.
+        if (outcome.Allowed || outcome.ElectionExists == false)
         {
             context.Succeed(requirement);
         }

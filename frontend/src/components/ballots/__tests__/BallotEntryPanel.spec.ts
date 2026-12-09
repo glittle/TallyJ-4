@@ -110,11 +110,12 @@ const i18n = createI18n({
   },
 });
 
-function mountPanel() {
+function mountPanel(extraProps: Record<string, unknown> = {}) {
   return mount(BallotEntryPanel, {
     props: {
       electionGuid: "elec-1",
       ballotGuid: "ballot-1",
+      ...extraProps,
     },
     global: {
       plugins: [i18n, createPinia()],
@@ -193,6 +194,61 @@ describe("BallotEntryPanel metadata", () => {
     expect(mockBallotStore.fetchBallotById).not.toHaveBeenCalled();
     expect(mockElectionStore.fetchElectionById).not.toHaveBeenCalled();
     expect(mockBallotStore.updateBallot).not.toHaveBeenCalled();
+  });
+
+  it("shows the entered ballot before the people hub join finishes", async () => {
+    let releaseJoin: () => void = () => undefined;
+    mockPeopleStore.joinElection.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseJoin = resolve;
+        }),
+    );
+    mockLocationStore.locations = [
+      {
+        locationGuid: "loc-1",
+        name: "Main Hall",
+        locationType: "Manual",
+      },
+    ];
+
+    const wrapper = mountPanel();
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('[data-testid="inline-ballot-entry"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.find(".el-skeleton").exists()).toBe(false);
+    releaseJoin();
+    await flushPromises();
+  });
+
+  it("does not subscribe to person updates after the panel is closed", async () => {
+    let releaseJoin: () => void = () => undefined;
+    mockPeopleStore.onPersonUpdated.mockClear();
+    mockPeopleStore.joinElection.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseJoin = resolve;
+        }),
+    );
+
+    const wrapper = mountPanel({ managePeopleSignalR: true });
+    wrapper.unmount();
+    releaseJoin();
+    await flushPromises();
+
+    expect(mockPeopleStore.onPersonUpdated).not.toHaveBeenCalled();
+  });
+
+  it("does not join or leave FrontDesk when the page already owns that hub", async () => {
+    const wrapper = mountPanel({ managePeopleSignalR: false });
+    await flushPromises();
+
+    expect(mockPeopleStore.joinElection).not.toHaveBeenCalled();
+    wrapper.unmount();
+    await flushPromises();
+    expect(mockPeopleStore.leaveElection).not.toHaveBeenCalled();
   });
 
   it("shows location and computer without a second teller control", async () => {

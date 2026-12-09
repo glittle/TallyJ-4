@@ -75,7 +75,11 @@ public class ElectionsController : ControllerBase
     [Authorize(Policy = "ElectionAccess")]
     public async Task<ActionResult<ApiResponse<ElectionDto>>> GetElection(Guid guid)
     {
-        var election = await _electionService.GetElectionByGuidAsync(guid);
+        var refreshPaidChannels = string.Equals(
+            Request.Headers[PaidChannelStatus.RefreshHeaderName],
+            "1",
+            StringComparison.Ordinal);
+        var election = await _electionService.GetElectionByGuidAsync(guid, refreshPaidChannels);
 
         if (election == null)
         {

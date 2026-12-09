@@ -81,6 +81,8 @@ export const useElectionStore = defineStore("election", () => {
   const loading = ref(false);
   const error = ref<string | null>(null);
   const signalrInitialized = ref(false);
+  /** In-flight GET election, so a drawer open does not start a second paid-channel load. */
+  const electionLoads = new Map<string, Promise<ElectionDto>>();
   /** electionGuid → suppress remote stage toast until this timestamp (ms). */
   const suppressRemoteStageNotifyUntil = new Map<string, number>();
 
@@ -109,11 +111,38 @@ export const useElectionStore = defineStore("election", () => {
     }
   }
 
-  async function fetchElectionById(electionGuid: string) {
+  async function fetchElectionById(
+    electionGuid: string,
+    refreshPaidChannels = false,
+  ) {
+    if (!refreshPaidChannels) {
+      const inFlight = electionLoads.get(electionGuid);
+      if (inFlight) {
+        return inFlight;
+      }
+    }
+
+    const load = loadElectionById(electionGuid, refreshPaidChannels);
+    electionLoads.set(electionGuid, load);
+    try {
+      return await load;
+    } finally {
+      if (electionLoads.get(electionGuid) === load) {
+        electionLoads.delete(electionGuid);
+      }
+    }
+  }
+
+  async function loadElectionById(
+    electionGuid: string,
+    refreshPaidChannels = false,
+  ) {
     loading.value = true;
     error.value = null;
     try {
-      const election = await electionService.getById(electionGuid);
+      const election = refreshPaidChannels
+        ? await electionService.getById(electionGuid, true)
+        : await electionService.getById(electionGuid);
       currentElection.value = election;
 
       const index = elections.value.findIndex(

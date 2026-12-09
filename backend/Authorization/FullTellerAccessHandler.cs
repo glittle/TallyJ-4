@@ -29,10 +29,12 @@ public class FullTellerAccessHandler : AuthorizationHandler<FullTellerAccessRequ
 
         if (context.Resource is Guid resourceElectionGuid)
         {
+            // This branch uses Allowed only. Skip the election-row query.
             var resourceOutcome = await _evaluator.EvaluateAsync(
                 user,
                 resourceElectionGuid,
-                ElectionAccessPolicies.FullTellerAccess);
+                ElectionAccessPolicies.FullTellerAccess,
+                lookupElectionRow: false);
             if (resourceOutcome.Allowed)
             {
                 context.Succeed(requirement);
@@ -85,7 +87,8 @@ public class FullTellerAccessHandler : AuthorizationHandler<FullTellerAccessRequ
         // Same as ElectionAccess: a missing election reaches the action so it
         // can return 404. An existing election still requires Owner/Admin,
         // Identity Admin, or super admin.
-        if (outcome.Allowed || !outcome.ElectionExists)
+        // Null means the row was not queried. Only a looked-up miss is a 404.
+        if (outcome.Allowed || outcome.ElectionExists == false)
         {
             context.Succeed(requirement);
         }

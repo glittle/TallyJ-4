@@ -109,3 +109,18 @@ The row is `PhonePrefixSendCounters`: the current hour-aligned bucket and the pr
 **Rejected alternative:** a counter that resets in full at the hour boundary. A walk could send the cap at :59 and the cap again at :00.
 
 **Rejected alternative:** block email when a phone prefix is hot. Email is not the paid pump this cap is for.
+
+## Election screen paid-channel status is cached for five seconds
+
+**Status:** active  
+**Evidence:** confirmed  
+**Source:** issue #495  
+**Revisit when:** the election screen must show a cap, freeze, or approval change on the next GET with no delay
+
+`GetElectionByGuid` fills `PaidChannelBlockReason`, the allowance, and the used counts. Those lookups are cached in memory for five seconds, keyed by election, UTC date, and the configured allowance and daily cap. The election row and the teller-login lockout are read in the same query. Send enforcement (`CodeSendGuard` and the counters) does not read this cache. The owner-restriction banner, after a block clears, reloads the open election with `X-TallyJ-Refresh-Paid-Channels: 1`. That GET skips the stored snapshot and replaces it. A normal GET can still be up to five seconds behind.
+
+**Reason:** opening an election loads it for the sidebar, and a ballot drawer can load it again. Each uncached load was an election-control read plus owner and daily-count reads. The drawer itself only needs fields such as number to elect.
+
+**Rejected alternative:** omit the paid-channel fields unless the caller asks. The header and the election form use this same GET. Storing a partial payload as the current election would hide the block reason.
+
+**Rejected alternative:** leave the lookups uncached. That is current on every GET, and slow when the same election is loaded again within a few seconds.

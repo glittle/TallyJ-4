@@ -40,7 +40,7 @@ async function refreshOpenElection() {
     return;
   }
   try {
-    await electionStore.fetchElectionById(guid);
+    await electionStore.fetchElectionById(guid, true);
   } catch {
     // The election page surfaces its own load error.
   }

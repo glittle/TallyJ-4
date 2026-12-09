@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Backend.Context;
 using Backend.Enumerations;
 using Backend.Helpers;
@@ -120,8 +121,15 @@ public sealed class RequireElectionAccessFilter : IAsyncActionFilter, IOrderedFi
 
     public int Order { get; }
 
+    /// <summary>
+    /// Milliseconds spent resolving the election and authorizing it, stored
+    /// before the action runs. Create-ballot logs this with its own timings.
+    /// </summary>
+    public const string ElapsedMillisecondsItemKey = "RequireElectionAccess.ElapsedMs";
+
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
+        var started = Stopwatch.GetTimestamp();
         var electionGuid = await ResolveElectionGuidAsync(context);
         if (electionGuid == null)
         {
@@ -148,6 +156,8 @@ public sealed class RequireElectionAccessFilter : IAsyncActionFilter, IOrderedFi
             return;
         }
 
+        context.HttpContext.Items[ElapsedMillisecondsItemKey] =
+            (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         await next();
     }
 
