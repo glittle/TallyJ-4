@@ -13,7 +13,7 @@ import { computed, defineAsyncComponent } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../stores/authStore";
-import { useElectionStore } from "../stores/electionStore";
+import { sameElectionGuid, useElectionStore } from "../stores/electionStore";
 import SidebarStageHeader from "./nav/SidebarStageHeader.vue";
 import { getBuildDate, getBuildDateBadi, VERSION } from "./version";
 
@@ -62,8 +62,11 @@ const isInElectionContext = computed(() => {
 
 const electionGuid = computed(() => String(route.params.id ?? ""));
 
-const isElectionLoaded = computed(
-  () => electionStore.currentElection?.electionGuid === electionGuid.value,
+const isElectionLoaded = computed(() =>
+  sameElectionGuid(
+    electionStore.currentElection?.electionGuid,
+    electionGuid.value,
+  ),
 );
 
 const versionName = computed(() => VERSION);
@@ -170,6 +173,7 @@ function dockSidebar() {
       </div>
 
       <div v-if="!isElectionLoaded" class="election-nav-loading">
+        <p class="election-nav-loading-label">{{ t("common.loading") }}</p>
         <el-skeleton :rows="6" animated />
       </div>
 
@@ -343,6 +347,12 @@ function dockSidebar() {
 
   .election-nav-loading {
     padding: 16px 20px;
+  }
+
+  .election-nav-loading-label {
+    margin: 0 0 8px;
+    color: var(--color-sidebar-text);
+    font-size: 14px;
   }
 
   .election-header {

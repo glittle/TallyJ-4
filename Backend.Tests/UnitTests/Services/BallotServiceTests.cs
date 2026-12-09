@@ -92,6 +92,8 @@ public class BallotServiceTests : ServiceTestBase
         Assert.Equal(hallLocationGuid, result.LocationGuid);
         Assert.Equal("Main Hall", result.LocationName);
         Assert.Equal("A", result.ComputerCode);
+        Assert.Equal(0, result.VoteCount);
+        Assert.Empty(result.Votes);
         Assert.Equal(hallLocationGuid, Context.Ballots.Single(b => b.BallotGuid == result.BallotGuid).LocationGuid);
     }
 
@@ -327,6 +329,27 @@ public class BallotServiceTests : ServiceTestBase
         var result = await _service.GetBallotsByElectionAsync(ElectionGuid, pageSize: 50);
 
         Assert.Single(result.Items);
+    }
+
+    [Fact]
+    public async Task GetBallotsByElectionAsync_ReturnsVoteCountWithoutVoteRows()
+    {
+        Context.Votes.Add(new Vote
+        {
+            BallotGuid = BallotGuid,
+            PositionOnBallot = 1,
+            VoteStatus = VoteStatus.Ok,
+            RowVersion = new byte[8]
+        });
+        await Context.SaveChangesAsync();
+
+        var result = await _service.GetBallotsByElectionAsync(ElectionGuid);
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal(1, item.VoteCount);
+        Assert.Empty(item.Votes);
+        Assert.Equal("Test Location", item.LocationName);
+        Assert.Equal("A1", item.BallotCode);
     }
 
     private void SetElectionStage(ElectionStage stage)

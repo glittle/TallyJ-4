@@ -176,6 +176,25 @@ describe("BallotEntryPanel metadata", () => {
     expect(wrapper.text()).not.toContain("Main Hall");
   });
 
+  it("does not refetch or rewrite a ballot that already has these tellers", async () => {
+    localStorage.setItem("tallyj.activeTeller1", "StoredOnBallot");
+    localStorage.setItem("tallyj.activeTeller2", "AlsoStored");
+    mockLocationStore.locations = [
+      {
+        locationGuid: "loc-1",
+        name: "Main Hall",
+        locationType: "Manual",
+      },
+    ];
+
+    mountPanel();
+    await flushPromises();
+
+    expect(mockBallotStore.fetchBallotById).not.toHaveBeenCalled();
+    expect(mockElectionStore.fetchElectionById).not.toHaveBeenCalled();
+    expect(mockBallotStore.updateBallot).not.toHaveBeenCalled();
+  });
+
   it("shows location and computer without a second teller control", async () => {
     const wrapper = mountPanel();
     await flushPromises();

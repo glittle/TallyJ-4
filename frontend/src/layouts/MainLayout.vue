@@ -9,7 +9,7 @@ import AppHeader from "../components/AppHeader.vue";
 import AppSidebar from "../components/AppSidebar.vue";
 import OwnerRestrictionBanner from "../components/common/OwnerRestrictionBanner.vue";
 import TestElectionBanner from "../components/common/TestElectionBanner.vue";
-import { useElectionStore } from "../stores/electionStore";
+import { sameElectionGuid, useElectionStore } from "../stores/electionStore";
 import { useNavUiStore } from "../stores/navUiStore";
 
 const { t } = useI18n();
@@ -46,20 +46,24 @@ const asideWidth = computed(() =>
 
 watch(
   () => route.params.id as string | undefined,
-  async (newId) => {
+  (newId) => {
     if (newId) {
-      await electionStore.setActiveElectionHub(newId);
-      if (electionStore.currentElection?.electionGuid !== newId) {
-        try {
-          await electionStore.fetchElectionById(newId);
-        } catch {
-          // Individual pages may surface errors; sidebar stays in loading state.
-        }
-      }
+      // The sidebar skeleton stays until currentElection matches the route.
+      // Hub negotiate/join must not gate that fetch.
+      const hubReady = electionStore.setActiveElectionHub(newId);
+      const electionReady = sameElectionGuid(
+        electionStore.currentElection?.electionGuid,
+        newId,
+      )
+        ? Promise.resolve()
+        : electionStore.fetchElectionById(newId).catch(() => {
+            // Individual pages may surface errors; sidebar stays in loading state.
+          });
+      void Promise.all([hubReady, electionReady]);
       return;
     }
 
-    await electionStore.ensureActiveElectionHubConnection();
+    void electionStore.ensureActiveElectionHubConnection();
   },
   { immediate: true },
 );
