@@ -16,7 +16,11 @@
         </div>
       </template>
 
-      <div v-if="loading && !monitorInfo" class="loading-container">
+      <div
+        v-if="loading && !monitorInfo"
+        class="loading-container"
+        data-testid="monitor-loading"
+      >
         <el-skeleton :rows="8" animated />
       </div>
 
@@ -278,7 +282,24 @@
         />
       </div>
 
-      <el-empty v-else :description="$t('monitoring.noData')" />
+      <div
+        v-else-if="loadFailed"
+        class="monitor-load-error"
+        data-testid="monitor-load-error"
+      >
+        <el-alert
+          type="error"
+          :title="$t('error.somethingWentWrong')"
+          :closable="false"
+          show-icon
+        />
+      </div>
+
+      <el-empty
+        v-else
+        data-testid="monitor-empty"
+        :description="$t('monitoring.noData')"
+      />
     </el-card>
   </div>
 </template>
@@ -325,9 +346,22 @@ const { handleApiError } = useApiErrorHandler();
 const { showSuccessMessage, showErrorMessage } = useNotifications();
 const { t, locale } = useI18n();
 
-const electionGuid = route.params.id as string;
+/** Read at call time. A snapshot taken in setup is empty if the param is not ready yet. */
+function electionId(): string {
+  const id = route.params.id;
+  if (Array.isArray(id)) {
+    return id[0] ?? "";
+  }
+  return typeof id === "string" ? id : "";
+}
+
 const monitorInfo = ref<MonitorInfoDto | null>(null);
-const loading = ref(false);
+// True on first paint so a slow fetch shows the skeleton, not "No monitor data".
+const loading = ref(true);
+const loadFailed = ref(false);
+let lastLoadError: unknown = null;
+let initialLoadCancelled = false;
+const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
 const accepting = ref(false);
 const canAcceptOnlineBallots = computed(() => isFullTeller());
 const refreshInterval = ref<ReturnType<typeof setInterval> | null>(null);
@@ -348,7 +382,7 @@ const MONITOR_POLL_MS = 30_000;
 
 const closeIsEstimate = computed(() => {
   const current = electionStore.currentElection;
-  if (!current || current.electionGuid !== electionGuid) {
+  if (!current || current.electionGuid !== electionId()) {
     return true;
   }
   return current.onlineCloseIsEstimate ?? true;
@@ -357,7 +391,7 @@ const closeIsEstimate = computed(() => {
 /** Loaded election that carries the setup flag and window. */
 const electionForOnlineVoting = computed(() => {
   const current = electionStore.currentElection;
-  if (!current || current.electionGuid !== electionGuid) {
+  if (!current || current.electionGuid !== electionId()) {
     return null;
   }
   if (current.useOnlineVoting === undefined) {
@@ -417,21 +451,109 @@ const closeRemainingClock = computed(() =>
   formatCloseRemainingClock(closeCountdown.value.remainingMs),
 );
 
-onMounted(async () => {
-  await ensureElectionLoaded();
-  await loadData();
+onMounted(() => {
+  // The monitor GET must not wait on the election fetch. That wait left
+  // loading false, so a slow or stuck fetch showed "No monitor data" until
+  // Refresh, which calls the API on its own. A failed first GET is retried.
+  // The empty state is not used for a failed or in-flight load. The election
+  // fetch retries separately so the sidebar can leave its skeleton.
+  void loadInitial();
+  void loadElectionWithRetry();
   startAutoRefresh();
   startCloseCountdownTick();
-  await initializeOnlineElectionListener();
-  await initializeMonitorListener();
+  void initializeOnlineElectionListener();
+  void initializeMonitorListener();
 });
 
 onUnmounted(async () => {
+  cancelInitialLoad();
   stopAutoRefresh();
   stopCloseCountdownTick();
   await teardownOnlineElectionListener();
   teardownMonitorListener();
 });
+
+function cancelInitialLoad() {
+  initialLoadCancelled = true;
+  for (const timer of pendingTimers) {
+    clearTimeout(timer);
+  }
+  pendingTimers.clear();
+}
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      pendingTimers.delete(timer);
+      resolve();
+    }, ms);
+    pendingTimers.add(timer);
+  });
+}
+
+const ELECTION_LOAD_RETRY_MS = [400, 1200, 2500];
+const MONITOR_LOAD_RETRY_MS = [400, 1200, 2500];
+
+async function tryLoadElection(): Promise<boolean> {
+  const guid = electionId();
+  if (!guid) {
+    return false;
+  }
+  if (electionStore.currentElection?.electionGuid === guid) {
+    return true;
+  }
+  try {
+    await electionStore.fetchElectionById(guid);
+    return electionStore.currentElection?.electionGuid === guid;
+  } catch {
+    // Countdown still works from monitor times; estimate wording falls back.
+    return false;
+  }
+}
+
+/** Fills the sidebar. Independent of the monitor GET so a hung hub join cannot block either. */
+async function loadElectionWithRetry() {
+  if (await tryLoadElection()) {
+    return;
+  }
+  for (const waitMs of ELECTION_LOAD_RETRY_MS) {
+    await delay(waitMs);
+    if (initialLoadCancelled) {
+      return;
+    }
+    if (await tryLoadElection()) {
+      return;
+    }
+  }
+}
+
+async function loadInitial() {
+  loading.value = true;
+  for (let attempt = 0; attempt <= MONITOR_LOAD_RETRY_MS.length; attempt++) {
+    if (initialLoadCancelled) {
+      return;
+    }
+    const ok = await loadData(false);
+    if (initialLoadCancelled || ok) {
+      return;
+    }
+    const waitMs = MONITOR_LOAD_RETRY_MS[attempt];
+    if (waitMs === undefined) {
+      if (!monitorInfo.value) {
+        loadFailed.value = true;
+        if (lastLoadError) {
+          handleApiError(lastLoadError);
+        }
+      }
+      loading.value = false;
+      return;
+    }
+    // loadData's finally clears loading. Set it again before yielding so the
+    // next paint stays on the skeleton instead of the empty state.
+    loading.value = true;
+    await delay(waitMs);
+  }
+}
 
 function onMonitorVisible() {
   if (document.visibilityState === "visible") {
@@ -439,39 +561,48 @@ function onMonitorVisible() {
   }
 }
 
-async function ensureElectionLoaded() {
-  if (electionStore.currentElection?.electionGuid === electionGuid) {
-    return;
+async function loadData(reportError = true): Promise<boolean> {
+  const guid = electionId();
+  if (!guid) {
+    return false;
   }
-  try {
-    await electionStore.fetchElectionById(electionGuid);
-  } catch {
-    // Countdown still works from monitor times; estimate wording falls back.
-  }
-}
-
-async function loadData() {
   try {
     loading.value = true;
-    const data = await resultStore.fetchMonitorInfo(electionGuid);
+    const data = await resultStore.fetchMonitorInfo(guid);
+    if (!data) {
+      throw new Error("Monitor data was empty");
+    }
     monitorInfo.value = data;
+    loadFailed.value = false;
+    lastLoadError = null;
+    return true;
   } catch (error) {
-    handleApiError(error);
+    lastLoadError = error;
+    if (!monitorInfo.value) {
+      loadFailed.value = true;
+    }
+    if (reportError) {
+      handleApiError(error);
+    }
+    return false;
   } finally {
     loading.value = false;
   }
 }
 
 async function refreshData() {
-  const computerCode = getComputerCode(electionGuid);
+  const computerCode = getComputerCode(electionId());
   if (!computerCode) {
     await loadData();
     return;
   }
   try {
     loading.value = true;
-    const data = await resultStore.refreshMonitor(electionGuid, computerCode);
+    const data = await resultStore.refreshMonitor(electionId(), computerCode);
     monitorInfo.value = data;
+    if (data) {
+      loadFailed.value = false;
+    }
   } catch (error) {
     handleApiError(error);
   } finally {
@@ -483,7 +614,7 @@ function sameElection(value: unknown): boolean {
   if (value === null || value === undefined || value === "") {
     return false;
   }
-  return String(value).toLowerCase() === electionGuid.toLowerCase();
+  return String(value).toLowerCase() === electionId().toLowerCase();
 }
 
 /** Apply a refresh from this page or another teller on the Main hub base group. */
@@ -498,7 +629,7 @@ async function initializeMonitorListener() {
       monitorInfo.value = payload;
     };
     mainConnection.on("MonitorUpdated", monitorUpdatedHandler);
-    await signalrService.joinElection(electionGuid);
+    await signalrService.joinElection(electionId());
   } catch (e) {
     console.error("Failed to listen for monitor updates:", e);
   }
@@ -540,7 +671,7 @@ async function initializeOnlineElectionListener() {
     };
     frontDeskConnection.on("updateOnlineElection", onlineElectionHandler);
     frontDeskConnection.on("onlineBallotsChanged", onlineBallotsChangedHandler);
-    await signalrService.joinFrontDeskElection(electionGuid);
+    await signalrService.joinFrontDeskElection(electionId());
   } catch (e) {
     console.error("Failed to listen for online voting updates on monitor:", e);
   }
@@ -575,7 +706,7 @@ async function teardownOnlineElectionListener() {
 async function confirmAcceptAll() {
   try {
     const summary =
-      await electionService.getAcceptAllOnlineBallotsSummary(electionGuid);
+      await electionService.getAcceptAllOnlineBallotsSummary(electionId());
     if (summary.pendingCount === 0) {
       showErrorMessage(t("monitoring.acceptAll.none"));
       await loadData();
@@ -595,7 +726,7 @@ async function confirmAcceptAll() {
     );
 
     accepting.value = true;
-    const result = await electionService.acceptAllOnlineBallots(electionGuid);
+    const result = await electionService.acceptAllOnlineBallots(electionId());
     const messageKey = result.messageKey || "monitoring.acceptAll.complete";
     showSuccessMessage(t(messageKey, { accepted: result.acceptedCount ?? 0 }));
     await loadData();
@@ -669,7 +800,7 @@ async function applyCloseTime(close: Date, nextEstimate: boolean) {
   }
   updatingWindow.value = true;
   try {
-    await electionStore.updateOnlineVotingWindow(electionGuid, {
+    await electionStore.updateOnlineVotingWindow(electionId(), {
       onlineWhenOpen: currentOpenIso(),
       onlineWhenClose: close.toISOString(),
       onlineCloseIsEstimate: nextEstimate,
@@ -726,6 +857,10 @@ function calculateTurnout(registered: number, ballots: number) {
 .monitoring-dashboard {
   max-width: 1400px;
   margin: 0 auto;
+
+  .monitor-load-error {
+    padding: 8px 0 16px;
+  }
 }
 
 .card-header {

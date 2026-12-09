@@ -23,6 +23,7 @@ const {
   mockJoinElection,
   mockRefreshMonitor,
   mockGetComputerCode,
+  mockHandleApiError,
 } = vi.hoisted(() => ({
   mockGetSummary: vi.fn(),
   mockAcceptAll: vi.fn(),
@@ -39,6 +40,7 @@ const {
   mockJoinElection: vi.fn(),
   mockRefreshMonitor: vi.fn(),
   mockGetComputerCode: vi.fn(),
+  mockHandleApiError: vi.fn(),
   mockElection: {
     electionGuid: "election-1",
     onlineCloseIsEstimate: true,
@@ -81,7 +83,9 @@ vi.mock("@/composables/useNotifications", () => ({
 }));
 
 vi.mock("@/composables/useApiErrorHandler", () => ({
-  useApiErrorHandler: () => ({ handleApiError: vi.fn() }),
+  useApiErrorHandler: () => ({
+    handleApiError: (...args: unknown[]) => mockHandleApiError(...args),
+  }),
 }));
 
 vi.mock("element-plus", async (importOriginal) => {
@@ -195,7 +199,7 @@ const stubs = {
     props: ["label"],
     template: "<div>{{ label }}<slot /></div>",
   },
-  ElEmpty: { template: "<div />" },
+  ElEmpty: { template: "<div class='el-empty'><slot /></div>" },
 };
 
 describe("MonitoringDashboardPage Accept all", () => {
@@ -219,6 +223,8 @@ describe("MonitoringDashboardPage Accept all", () => {
     mockRefreshMonitor.mockResolvedValue(copyMonitor({}, { totalBallots: 17 }));
     mockGetComputerCode.mockReset();
     mockGetComputerCode.mockReturnValue("");
+    mockHandleApiError.mockReset();
+    mockElection.electionGuid = "election-1";
     mockElection.onlineCloseIsEstimate = true;
     mockElection.useOnlineVoting = undefined;
     mockElection.onlineWhenOpen = undefined;
@@ -613,6 +619,8 @@ describe("MonitoringDashboardPage close countdown", () => {
     mockShowSuccess.mockReset();
     mockFetchMonitor.mockReset();
     mockFetchMonitor.mockResolvedValue(mockMonitor);
+    mockHandleApiError.mockReset();
+    mockElection.electionGuid = "election-1";
     mockElection.onlineCloseIsEstimate = true;
     mockElection.useOnlineVoting = undefined;
     mockElection.onlineWhenOpen = undefined;
@@ -901,5 +909,147 @@ describe("MonitoringDashboardPage close countdown", () => {
     expect(mockRefreshMonitor).toHaveBeenCalledWith("election-1", "A");
     expect(mockFetchMonitor.mock.calls.length).toBe(loads);
     expect(wrapper.text()).toContain("17");
+  });
+});
+
+describe("MonitoringDashboardPage initial load", () => {
+  beforeEach(() => {
+    mockFetchMonitor.mockReset();
+    mockFetchMonitor.mockResolvedValue(mockMonitor);
+    mockFetchElection.mockReset();
+    mockHandleApiError.mockReset();
+    mockElection.electionGuid = "election-1";
+    mockGetComputerCode.mockReset();
+    mockGetComputerCode.mockReturnValue("");
+  });
+
+  function mountPending() {
+    return mount(MonitoringDashboardPage, {
+      global: {
+        plugins: [i18n],
+        stubs,
+      },
+    });
+  }
+
+  it("shows the loading skeleton instead of no data while the first request is pending", async () => {
+    mockFetchMonitor.mockReturnValue(new Promise(() => {}));
+    const wrapper = mountPending();
+    await flushPromises();
+
+    expect(wrapper.find("[data-testid='monitor-loading']").exists()).toBe(true);
+    expect(wrapper.find("[data-testid='monitor-empty']").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("No monitor data");
+  });
+
+  it("loads monitor data without waiting for the election fetch", async () => {
+    mockElection.electionGuid = "other";
+    mockFetchElection.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = mountPending();
+    await flushPromises();
+
+    expect(mockFetchMonitor).toHaveBeenCalledWith("election-1");
+    expect(wrapper.find("[data-testid='method-count-in-person']").text()).toBe(
+      "4",
+    );
+    expect(wrapper.find("[data-testid='monitor-empty']").exists()).toBe(false);
+  });
+
+  it("retries a failed monitor load instead of showing no data", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    try {
+      mockFetchMonitor
+        .mockReset()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(mockMonitor);
+
+      const wrapper = mountPending();
+      await flushPromises();
+
+      expect(wrapper.find("[data-testid='monitor-loading']").exists()).toBe(
+        true,
+      );
+      expect(wrapper.find("[data-testid='monitor-empty']").exists()).toBe(
+        false,
+      );
+      expect(wrapper.find("[data-testid='monitor-load-error']").exists()).toBe(
+        false,
+      );
+      expect(mockHandleApiError).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(400);
+      await flushPromises();
+
+      expect(mockFetchMonitor).toHaveBeenCalledTimes(2);
+      expect(
+        wrapper.find("[data-testid='method-count-in-person']").text(),
+      ).toBe("4");
+      expect(wrapper.find("[data-testid='monitor-empty']").exists()).toBe(
+        false,
+      );
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows an error instead of no data when every monitor load fails", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    try {
+      mockFetchMonitor.mockReset().mockRejectedValue(new Error("offline"));
+
+      const wrapper = mountPending();
+      await vi.advanceTimersByTimeAsync(400 + 1200 + 2500);
+      await flushPromises();
+
+      expect(wrapper.find("[data-testid='monitor-empty']").exists()).toBe(
+        false,
+      );
+      expect(wrapper.find("[data-testid='monitor-load-error']").exists()).toBe(
+        true,
+      );
+      expect(
+        wrapper
+          .get("[data-testid='monitor-load-error'] [title]")
+          .attributes("title"),
+      ).toBe("Something went wrong");
+      expect(mockHandleApiError).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("retries a failed election fetch so the sidebar can leave its skeleton", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    try {
+      mockElection.electionGuid = "other";
+      mockFetchElection
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockImplementation(async () => {
+          mockElection.electionGuid = "election-1";
+        });
+
+      const wrapper = mountPending();
+      await flushPromises();
+      expect(mockFetchElection).toHaveBeenCalledTimes(1);
+      expect(mockFetchElection).toHaveBeenCalledWith("election-1");
+
+      await vi.advanceTimersByTimeAsync(400);
+      await flushPromises();
+
+      expect(mockFetchElection).toHaveBeenCalledTimes(2);
+      wrapper.unmount();
+    } finally {
+      mockElection.electionGuid = "election-1";
+      vi.useRealTimers();
+    }
   });
 });

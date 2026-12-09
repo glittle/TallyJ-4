@@ -100,6 +100,43 @@ async function mountLayout(path: string, showAsTest: boolean | null) {
   };
 }
 
+describe("MainLayout election load", () => {
+  it("fetches the election while the hub join is still pending", async () => {
+    const router = createRouter({
+      history: createWebHistory(),
+      routes: [
+        {
+          path: "/elections/:id/monitor",
+          component: { template: "<div />" },
+        },
+      ],
+    });
+    await router.push(`/elections/${TEST_GUID}/monitor`);
+    await router.isReady();
+
+    const pinia = createTestingPinia({ stubActions: true });
+    const electionStore = useElectionStore();
+    electionStore.currentElection = null;
+    vi.mocked(electionStore.setActiveElectionHub).mockImplementation(
+      () => new Promise(() => {}),
+    );
+    vi.mocked(electionStore.fetchElectionById).mockResolvedValue(
+      undefined as never,
+    );
+
+    const wrapper = mount(MainLayout, {
+      global: {
+        plugins: [pinia, router, i18n],
+        stubs: layoutStubs,
+      },
+    });
+    await flushPromises();
+
+    expect(electionStore.fetchElectionById).toHaveBeenCalledWith(TEST_GUID);
+    wrapper.unmount();
+  });
+});
+
 describe("MainLayout test-election banner", () => {
   it("renders the Test Election banner on an election page when showAsTest is true", async () => {
     const { wrapper } = await mountLayout(
