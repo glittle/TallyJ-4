@@ -34,9 +34,30 @@ public static class SpecialBallotNumbering
         MainDbContext context,
         Guid electionGuid)
     {
-        var ballots = await context.Ballots
-            .Where(b => b.Location.ElectionGuid == electionGuid &&
-                        (b.ComputerCode == ComputerCodeHelper.Online || b.ComputerCode == ComputerCodeHelper.LegacyOnline))
+        var online = context.Ballots.Where(b =>
+            b.Location.ElectionGuid == electionGuid &&
+            (b.ComputerCode == ComputerCodeHelper.Online || b.ComputerCode == ComputerCodeHelper.LegacyOnline));
+
+        // Healthy OL rows are the common case. Do not load them on every list read.
+        var needsRepair = await online.AnyAsync(b =>
+            b.ComputerCode != ComputerCodeHelper.Online
+            || b.BallotNumAtComputer <= 0
+            || b.BallotCode == null
+            || b.BallotCode == "");
+
+        if (!needsRepair)
+        {
+            var hasDuplicateNumber = await online
+                .GroupBy(b => new { b.LocationGuid, b.BallotNumAtComputer })
+                .Where(g => g.Count() > 1)
+                .AnyAsync();
+            if (!hasDuplicateNumber)
+            {
+                return;
+            }
+        }
+
+        var ballots = await online
             .OrderBy(b => b.LocationGuid)
             .ThenBy(b => b.DateCreated)
             .ThenBy(b => b.RowId)

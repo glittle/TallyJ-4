@@ -27,6 +27,8 @@ export const usePeopleStore = defineStore("people", () => {
   let signalrInit: Promise<void> | null = null;
   const peopleCache = ref<SearchablePersonDto[]>([]);
   const isCacheInitialized = ref(false);
+  let cacheGeneration = 0;
+  let cacheLoad: { generation: number; task: Promise<void> } | null = null;
   const personUpdatedListeners = new Set<(data: PersonUpdateEvent) => void>();
 
   /** List rows with canVote === true. This is not "has already voted". */
@@ -245,8 +247,23 @@ export const usePeopleStore = defineStore("people", () => {
       return;
     }
 
+    if (cacheLoad && cacheLoad.generation === cacheGeneration) {
+      await cacheLoad.task;
+      return;
+    }
+
+    const generation = cacheGeneration;
+    const task = loadPeopleCache(electionGuid, generation);
+    cacheLoad = { generation, task };
+    await task;
+  }
+
+  async function loadPeopleCache(electionGuid: string, generation: number) {
     try {
       const allPeople = await peopleService.getAllForBallotEntry(electionGuid);
+      if (generation !== cacheGeneration) {
+        return;
+      }
       peopleCache.value = dedupeByPersonGuid(allPeople).map(
         enrichPersonForSearch,
       );
@@ -254,6 +271,10 @@ export const usePeopleStore = defineStore("people", () => {
     } catch (e) {
       console.error("Failed to initialize people cache:", e);
       throw e;
+    } finally {
+      if (cacheLoad?.generation === generation) {
+        cacheLoad = null;
+      }
     }
   }
 
@@ -486,6 +507,9 @@ export const usePeopleStore = defineStore("people", () => {
       await Promise.all([fetchPeopleList(guid), fetchPeople(guid)]);
       if (isCacheInitialized.value) {
         // Force cache rebuild so ballot-entry search matches post-import state.
+        // Drop any in-flight load so it cannot write the pre-import list.
+        cacheGeneration += 1;
+        cacheLoad = null;
         isCacheInitialized.value = false;
         await initializePeopleCache(guid);
       }

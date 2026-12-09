@@ -82,20 +82,48 @@ async function ensureBallotLocationLoaded(locationGuid: string | undefined) {
   }
 }
 
+function storedTeller(value?: string | null): string {
+  return value?.trim() ?? "";
+}
+
+/** Create already stored these names. Skip the extra updateBallot round trip. */
+function tellersAlreadyMatch(ballot: {
+  teller1?: string | null;
+  teller2?: string | null;
+}): boolean {
+  const payload = getActiveTellerPayload();
+  return (
+    storedTeller(ballot.teller1) === storedTeller(payload.teller1) &&
+    storedTeller(ballot.teller2) === storedTeller(payload.teller2)
+  );
+}
+
+function sameGuid(a?: string | null, b?: string | null): boolean {
+  return !!a && !!b && a.toLowerCase() === b.toLowerCase();
+}
+
 async function loadBallotData() {
   const showLoading = !hasCachedPanelData();
   if (showLoading) {
     panelLoading.value = true;
   }
   try {
-    await Promise.all([
-      ballotStore.fetchBallotById(props.ballotGuid),
-      electionStore.fetchElectionById(props.electionGuid),
-    ]);
+    const tasks: Promise<unknown>[] = [];
+    if (!sameGuid(ballotStore.currentBallot?.ballotGuid, props.ballotGuid)) {
+      tasks.push(ballotStore.fetchBallotById(props.ballotGuid));
+    }
+    if (
+      !sameGuid(electionStore.currentElection?.electionGuid, props.electionGuid)
+    ) {
+      tasks.push(electionStore.fetchElectionById(props.electionGuid));
+    }
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
+    }
 
     const loadedBallot = ballotStore.currentBallot;
     await ensureBallotLocationLoaded(loadedBallot?.locationGuid);
-    if (loadedBallot) {
+    if (loadedBallot && !tellersAlreadyMatch(loadedBallot)) {
       await ballotStore.updateBallot(props.ballotGuid, {
         ...getActiveTellerPayload(),
         statusCode: loadedBallot.statusCode,
@@ -123,26 +151,24 @@ function subscribeToPersonUpdates() {
 
 onMounted(async () => {
   try {
-    const initTasks = [];
-    if (props.manageBallotSignalR) {
-      initTasks.push(ballotStore.initializeSignalR());
-    }
-    if (props.managePeopleSignalR) {
-      initTasks.push(peopleStore.initializeSignalR());
-    }
-    await Promise.all(initTasks);
-
-    const joinTasks = [];
-    if (props.manageBallotSignalR) {
-      joinTasks.push(ballotStore.joinElection(props.electionGuid));
-    }
-    if (props.managePeopleSignalR) {
-      joinTasks.push(peopleStore.joinElection(props.electionGuid));
-    }
-    await Promise.all(joinTasks);
-
-    await loadBallotData();
-    subscribeToPersonUpdates();
+    const peopleReady = (async () => {
+      if (!props.managePeopleSignalR) {
+        return;
+      }
+      await peopleStore.initializeSignalR();
+      await peopleStore.joinElection(props.electionGuid);
+      subscribeToPersonUpdates();
+    })();
+    const ballotReady = (async () => {
+      if (!props.manageBallotSignalR) {
+        return;
+      }
+      await ballotStore.initializeSignalR();
+      await ballotStore.joinElection(props.electionGuid);
+    })();
+    // Person-hub join is for live name updates. It must not delay the ballot
+    // that createBallot already returned.
+    await Promise.all([loadBallotData(), peopleReady, ballotReady]);
   } catch (_error) {
     showErrorMessage(t("ballots.loadError"));
   }

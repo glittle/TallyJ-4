@@ -34,23 +34,36 @@ public class BallotService : IBallotService
     {
         await SpecialBallotNumbering.RepairOnlineForElectionAsync(_context, electionGuid);
 
+        // The teller list only shows code, location, status, and a count.
+        // Loading every vote and person (single-query join) held locks long
+        // enough to stall the next createBallot on the same election.
         var query = _context.Ballots
-            .Where(b => b.Location.ElectionGuid == electionGuid)
-            .Include(b => b.Location)
-            .Include(b => b.Votes)
-                .ThenInclude(v => v.Person)
-            .AsQueryable();
+            .AsNoTracking()
+            .Where(b => b.Location.ElectionGuid == electionGuid);
 
         var totalCount = await query.CountAsync();
 
-        var ballots = await query
+        var rows = await query
             .OrderBy(b => b.ComputerCode)
             .ThenBy(b => b.BallotNumAtComputer)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
+            .Select(b => new BallotListRow(
+                b.BallotGuid,
+                b.BallotCode,
+                b.LocationGuid,
+                b.Location.Name,
+                b.BallotNumAtComputer,
+                b.ComputerCode,
+                b.StatusCode,
+                b.Teller1,
+                b.Teller2,
+                b.DateCreated,
+                b.DateUpdated,
+                b.Votes.Count))
             .ToListAsync();
 
-        var ballotDtos = ballots.Select(b => MapToBallotDto(b)).ToList();
+        var ballotDtos = rows.Select(MapListRow).ToList();
 
         return PaginatedResponse<BallotDto>.Create(ballotDtos, pageNumber, pageSize, totalCount);
     }
@@ -118,6 +131,7 @@ public class BallotService : IBallotService
         }
 
         var nextBallotNum = await _context.Ballots
+            .AsNoTracking()
             .Where(b => b.LocationGuid == location.LocationGuid && b.ComputerCode == createDto.ComputerCode)
             .MaxAsync(b => (int?)b.BallotNumAtComputer) ?? 0;
 
@@ -139,13 +153,16 @@ public class BallotService : IBallotService
             RowVersion = new byte[8],
         };
 
+        ballot.Location = location;
         _context.Ballots.Add(ballot);
         await _context.SaveChangesAsync();
 
         _logger.LogInformation("Created ballot {BallotGuid} - {BallotCode} at location {LocationGuid}",
             ballot.BallotGuid, ballot.BallotCode, ballot.LocationGuid);
 
-        return await GetBallotByGuidAsync(ballot.BallotGuid) ?? ballot.CopyMatchingPropertiesToNew<BallotDto>();
+        // A new paper ballot has no votes. Map the row already in hand
+        // instead of reloading it with vote and person includes.
+        return MapToBallotDto(ballot);
     }
 
     /// <summary>
@@ -248,6 +265,40 @@ public class BallotService : IBallotService
         _logger.LogInformation("Deleted ballot {BallotGuid}", ballotGuid);
 
         return true;
+    }
+
+    private sealed record BallotListRow(
+        Guid BallotGuid,
+        string? BallotCode,
+        Guid LocationGuid,
+        string LocationName,
+        int BallotNumAtComputer,
+        string ComputerCode,
+        BallotStatus StatusCode,
+        string? Teller1,
+        string? Teller2,
+        DateTimeOffset? DateCreated,
+        DateTimeOffset? DateUpdated,
+        int VoteCount);
+
+    private static BallotDto MapListRow(BallotListRow row)
+    {
+        return new BallotDto
+        {
+            BallotGuid = row.BallotGuid,
+            BallotCode = row.BallotCode ?? $"{row.ComputerCode}{row.BallotNumAtComputer}",
+            LocationGuid = row.LocationGuid,
+            LocationName = row.LocationName,
+            BallotNumAtComputer = row.BallotNumAtComputer,
+            ComputerCode = row.ComputerCode,
+            StatusCode = row.StatusCode,
+            Teller1 = row.Teller1,
+            Teller2 = row.Teller2,
+            DateCreated = row.DateCreated,
+            DateUpdated = row.DateUpdated,
+            VoteCount = row.VoteCount,
+            Votes = []
+        };
     }
 
     private BallotDto MapToBallotDto(Ballot ballot)

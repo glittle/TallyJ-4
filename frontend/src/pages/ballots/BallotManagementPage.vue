@@ -42,12 +42,14 @@ import { useRoute, useRouter } from "vue-router";
 import BallotEntryPanel from "../../components/ballots/BallotEntryPanel.vue";
 import { useBallotStore } from "../../stores/ballotStore";
 import { useLocationStore } from "../../stores/locationStore";
+import { usePeopleStore } from "../../stores/peopleStore";
 
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const ballotStore = useBallotStore();
 const locationStore = useLocationStore();
+const peopleStore = usePeopleStore();
 const { computerCode, refreshComputerCode } = useComputerCode();
 const { showSuccessMessage, showErrorMessage } = useNotifications();
 const { handleApiError } = useApiErrorHandler();
@@ -241,9 +243,14 @@ onMounted(async () => {
 
   listLoading.value = true;
   try {
+    // Search names are needed when the drawer opens. Start them with the
+    // list instead of after the teller clicks Add Ballot.
+    void peopleStore.initializePeopleCache(electionGuid.value).catch(() => {
+      // The drawer reports a cache failure if it is still empty when opened.
+    });
     await ballotStore.initializeSignalR();
-    await locationStore.fetchLocations(electionGuid.value);
     await Promise.all([
+      locationStore.fetchLocations(electionGuid.value),
       ballotStore.fetchBallots(electionGuid.value),
       ballotStore.joinElection(electionGuid.value),
     ]);
@@ -424,7 +431,11 @@ function handleLocationChange(locationGuid: string | null) {
                 <el-icon>
                   <Plus />
                 </el-icon>
-                {{ $t("ballots.addBallot") }}
+                {{
+                  creatingBallot
+                    ? $t("ballots.creating")
+                    : $t("ballots.addBallot")
+                }}
               </el-button>
               <p v-if="showKeyboardTellerHint" class="add-ballot-hint">
                 {{ $t("ballots.keyboardTellerRequired") }}

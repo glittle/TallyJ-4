@@ -135,6 +135,7 @@ public class ElectionService : IElectionService
     public async Task<ElectionDto?> GetElectionByGuidAsync(Guid electionGuid)
     {
         var election = await _context.Elections
+            .AsNoTracking()
             .FirstOrDefaultAsync(e => e.ElectionGuid == electionGuid);
 
         if (election == null)

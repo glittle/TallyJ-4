@@ -140,6 +140,24 @@ describe("People Store - People Cache", () => {
       expect(store.isCacheInitialized).toBe(true);
     });
 
+    it("shares one request when the cache load is already in flight", async () => {
+      let resolveFetch: (people: PersonDto[]) => void = () => {};
+      vi.mocked(peopleService.getAllForBallotEntry).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveFetch = resolve;
+          }),
+      );
+
+      const first = store.initializePeopleCache("election-123");
+      const second = store.initializePeopleCache("election-123");
+      resolveFetch([mockPerson]);
+      await Promise.all([first, second]);
+
+      expect(peopleService.getAllForBallotEntry).toHaveBeenCalledTimes(1);
+      expect(store.peopleCache).toHaveLength(1);
+    });
+
     it("should not fetch if already initialized", async () => {
       vi.mocked(peopleService.getAllForBallotEntry).mockResolvedValue([
         mockPerson,
