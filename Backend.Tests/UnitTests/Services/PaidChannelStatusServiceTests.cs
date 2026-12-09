@@ -156,6 +156,44 @@ public class PaidChannelStatusServiceTests : ServiceTestBase
         var second = new ElectionDto { Name = "Co-owned election" };
         await service.ApplyAsync(_electionId, second);
         Assert.Equal(PaidChannelStatus.Frozen, second.PaidChannelBlockReason);
+
+        var refreshed = new ElectionDto { Name = "Co-owned election" };
+        await service.ApplyAsync(_electionId, refreshed, bypassCache: true);
+        Assert.Equal(PaidChannelStatus.NotApproved, refreshed.PaidChannelBlockReason);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_CachesEachElectionSeparately()
+    {
+        var otherElection = Guid.NewGuid();
+        Context.Elections.Add(new Election
+        {
+            ElectionGuid = otherElection,
+            Name = "Second election",
+            ElectionType = "Loc",
+            RowVersion = new byte[8]
+        });
+        Context.ElectionSendControls.Add(new ElectionSendControl
+        {
+            ElectionGuid = _electionId,
+            SendsFrozen = true
+        });
+        await Context.SaveChangesAsync();
+
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = new PaidChannelStatusService(
+            Context,
+            new FixedClock(),
+            Options.Create(new AntiAbuseOptions()),
+            cache);
+
+        var frozen = new ElectionDto { Name = "Co-owned election" };
+        await service.ApplyAsync(_electionId, frozen);
+        var other = new ElectionDto { Name = "Second election" };
+        await service.ApplyAsync(otherElection, other);
+
+        Assert.Equal(PaidChannelStatus.Frozen, frozen.PaidChannelBlockReason);
+        Assert.NotEqual(PaidChannelStatus.Frozen, other.PaidChannelBlockReason);
     }
 
     private async Task<ElectionDto> ApplyAsync()

@@ -111,13 +111,18 @@ export const useElectionStore = defineStore("election", () => {
     }
   }
 
-  async function fetchElectionById(electionGuid: string) {
-    const inFlight = electionLoads.get(electionGuid);
-    if (inFlight) {
-      return inFlight;
+  async function fetchElectionById(
+    electionGuid: string,
+    refreshPaidChannels = false,
+  ) {
+    if (!refreshPaidChannels) {
+      const inFlight = electionLoads.get(electionGuid);
+      if (inFlight) {
+        return inFlight;
+      }
     }
 
-    const load = loadElectionById(electionGuid);
+    const load = loadElectionById(electionGuid, refreshPaidChannels);
     electionLoads.set(electionGuid, load);
     try {
       return await load;
@@ -128,11 +133,16 @@ export const useElectionStore = defineStore("election", () => {
     }
   }
 
-  async function loadElectionById(electionGuid: string) {
+  async function loadElectionById(
+    electionGuid: string,
+    refreshPaidChannels = false,
+  ) {
     loading.value = true;
     error.value = null;
     try {
-      const election = await electionService.getById(electionGuid);
+      const election = refreshPaidChannels
+        ? await electionService.getById(electionGuid, true)
+        : await electionService.getById(electionGuid);
       currentElection.value = election;
 
       const index = elections.value.findIndex(

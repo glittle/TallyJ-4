@@ -117,7 +117,7 @@ The row is `PhonePrefixSendCounters`: the current hour-aligned bucket and the pr
 **Source:** issue #495  
 **Revisit when:** the election screen must show a cap, freeze, or approval change on the next GET with no delay
 
-`GetElectionByGuid` fills `PaidChannelBlockReason`, the allowance, and the used counts. Those lookups are cached in memory for five seconds, keyed by election, UTC date, and the configured allowance and daily cap. The election row and the teller-login lockout are read in the same query. Send enforcement (`CodeSendGuard` and the counters) does not read this cache.
+`GetElectionByGuid` fills `PaidChannelBlockReason`, the allowance, and the used counts. Those lookups are cached in memory for five seconds, keyed by election, UTC date, and the configured allowance and daily cap. The election row and the teller-login lockout are read in the same query. Send enforcement (`CodeSendGuard` and the counters) does not read this cache. The owner-restriction banner, after a block clears, reloads the open election with `X-TallyJ-Refresh-Paid-Channels: 1`. That GET skips the stored snapshot and replaces it. A normal GET can still be up to five seconds behind.
 
 **Reason:** opening an election loads it for the sidebar, and a ballot drawer can load it again. Each uncached load was an election-control read plus owner and daily-count reads. The drawer itself only needs fields such as number to elect.
 

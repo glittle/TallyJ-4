@@ -172,7 +172,7 @@ public class ElectionAdminService : IElectionAdminService
             caller,
             electionGuid,
             ElectionAccessPolicies.FullTellerAccess);
-        if (!outcome.ElectionExists)
+        if (outcome.ElectionExists == false)
         {
             return Gate.NotFound;
         }

@@ -133,7 +133,11 @@ public class ElectionService : IElectionService
     /// </summary>
     /// <param name="electionGuid">The unique identifier of the election.</param>
     /// <returns>An ElectionDto containing the election information, or null if not found.</returns>
-    public async Task<ElectionDto?> GetElectionByGuidAsync(Guid electionGuid)
+    public Task<ElectionDto?> GetElectionByGuidAsync(Guid electionGuid)
+        => GetElectionByGuidAsync(electionGuid, refreshPaidChannels: false);
+
+    /// <inheritdoc />
+    public async Task<ElectionDto?> GetElectionByGuidAsync(Guid electionGuid, bool refreshPaidChannels)
     {
         var started = Stopwatch.GetTimestamp();
         var loaded = await _context.Elections
@@ -161,7 +165,7 @@ public class ElectionService : IElectionService
         var paidStarted = Stopwatch.GetTimestamp();
         if (_paidChannelStatus != null)
         {
-            await _paidChannelStatus.ApplyAsync(electionGuid, dto);
+            await _paidChannelStatus.ApplyAsync(electionGuid, dto, refreshPaidChannels);
         }
 
         _logger.LogInformation(

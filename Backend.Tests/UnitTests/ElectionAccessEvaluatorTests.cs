@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Backend.Authorization;
 using Backend.Configuration;
 using Backend.Entities;
+using Backend.Helpers;
 using Backend.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
@@ -48,7 +49,99 @@ public class ElectionAccessEvaluatorTests : ServiceTestBase
         Assert.True(lookedUp.Allowed);
         Assert.True(lookedUp.ElectionExists);
         Assert.True(skipped.Allowed);
-        Assert.False(skipped.ElectionExists);
+        Assert.Null(skipped.ElectionExists);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_WithoutRowLookup_DeniesAGuestForAnotherElection()
+    {
+        var tokenElection = Guid.NewGuid();
+        var requested = Guid.NewGuid();
+        Context.Elections.Add(new Election
+        {
+            ElectionGuid = tokenElection,
+            Name = "Guest election",
+            ElectionType = "Loc",
+            RowVersion = new byte[8]
+        });
+        await Context.SaveChangesAsync();
+
+        var identity = new ClaimsIdentity(
+            [
+                new Claim(GuestTellerClaims.GuestTellerFlagClaimType, "true"),
+                new Claim(GuestTellerClaims.AuthMethodClaimType, GuestTellerClaims.AccessCodeAuthMethod),
+                new Claim("electionGuid", tokenElection.ToString())
+            ],
+            "TestAuth");
+        var outcome = await CreateEvaluator().EvaluateAsync(
+            new ClaimsPrincipal(identity),
+            requested,
+            ElectionAccessPolicies.ElectionAccess,
+            lookupElectionRow: false);
+
+        Assert.False(outcome.Allowed);
+        Assert.Null(outcome.ElectionExists);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_WithoutRowLookup_DeniesATellerOnFullTellerAccess()
+    {
+        var electionId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        Context.Elections.Add(new Election
+        {
+            ElectionGuid = electionId,
+            Name = "Teller election",
+            ElectionType = "Loc",
+            RowVersion = new byte[8]
+        });
+        Context.JoinElectionUsers.Add(new JoinElectionUser
+        {
+            ElectionGuid = electionId,
+            UserId = userId,
+            Role = "Teller"
+        });
+        await Context.SaveChangesAsync();
+
+        var outcome = await CreateEvaluator().EvaluateAsync(
+            Principal(userId),
+            electionId,
+            ElectionAccessPolicies.FullTellerAccess,
+            lookupElectionRow: false);
+
+        Assert.False(outcome.Allowed);
+        Assert.Null(outcome.ElectionExists);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_WithoutRowLookup_DeniesAMemberOfAnotherElection()
+    {
+        var memberOf = Guid.NewGuid();
+        var requested = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        Context.Elections.Add(new Election
+        {
+            ElectionGuid = memberOf,
+            Name = "Other election",
+            ElectionType = "Loc",
+            RowVersion = new byte[8]
+        });
+        Context.JoinElectionUsers.Add(new JoinElectionUser
+        {
+            ElectionGuid = memberOf,
+            UserId = userId,
+            Role = "Owner"
+        });
+        await Context.SaveChangesAsync();
+
+        var outcome = await CreateEvaluator().EvaluateAsync(
+            Principal(userId),
+            requested,
+            ElectionAccessPolicies.ElectionAccess,
+            lookupElectionRow: false);
+
+        Assert.False(outcome.Allowed);
+        Assert.Null(outcome.ElectionExists);
     }
 
     [Fact]
@@ -62,7 +155,7 @@ public class ElectionAccessEvaluatorTests : ServiceTestBase
             lookupElectionRow: false);
 
         Assert.False(outcome.Allowed);
-        Assert.False(outcome.ElectionExists);
+        Assert.Null(outcome.ElectionExists);
     }
 
     private ElectionAccessEvaluator CreateEvaluator()

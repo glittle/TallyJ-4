@@ -223,6 +223,24 @@ describe("BallotEntryPanel metadata", () => {
     await flushPromises();
   });
 
+  it("does not subscribe to person updates after the panel is closed", async () => {
+    let releaseJoin: () => void = () => undefined;
+    mockPeopleStore.onPersonUpdated.mockClear();
+    mockPeopleStore.joinElection.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseJoin = resolve;
+        }),
+    );
+
+    const wrapper = mountPanel({ managePeopleSignalR: true });
+    wrapper.unmount();
+    releaseJoin();
+    await flushPromises();
+
+    expect(mockPeopleStore.onPersonUpdated).not.toHaveBeenCalled();
+  });
+
   it("does not join or leave FrontDesk when the page already owns that hub", async () => {
     const wrapper = mountPanel({ managePeopleSignalR: false });
     await flushPromises();

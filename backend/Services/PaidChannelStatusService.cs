@@ -46,11 +46,18 @@ public class PaidChannelStatusService : IPaidChannelStatusService
     }
 
     /// <inheritdoc />
-    public async Task ApplyAsync(Guid electionGuid, ElectionDto dto, CancellationToken cancellationToken = default)
+    public async Task ApplyAsync(
+        Guid electionGuid,
+        ElectionDto dto,
+        bool bypassCache = false,
+        CancellationToken cancellationToken = default)
     {
         var started = Stopwatch.GetTimestamp();
         var key = CacheKey(electionGuid);
-        if (_cache != null && _cache.TryGetValue(key, out PaidChannelSnapshot? cached) && cached != null)
+        if (!bypassCache
+            && _cache != null
+            && _cache.TryGetValue(key, out PaidChannelSnapshot? cached)
+            && cached != null)
         {
             ApplySnapshot(dto, cached);
             LogLoad(electionGuid, started, cacheHit: true);

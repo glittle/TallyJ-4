@@ -132,9 +132,15 @@ export const electionService = {
     };
   },
 
-  async getById(electionGuid: string): Promise<ElectionDto> {
+  async getById(
+    electionGuid: string,
+    refreshPaidChannels = false,
+  ): Promise<ElectionDto> {
     const response = await getApiElectionsByGuidElection({
       path: { guid: electionGuid },
+      headers: refreshPaidChannels
+        ? { "X-TallyJ-Refresh-Paid-Channels": "1" }
+        : undefined,
     });
     const data = response.data?.data;
     if (!data) {

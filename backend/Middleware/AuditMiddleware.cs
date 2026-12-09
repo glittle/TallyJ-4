@@ -4,6 +4,7 @@ using Backend;
 using Backend.DTOs.Security;
 using Backend.Helpers;
 using Backend.Services;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Backend.Middleware;
@@ -51,8 +52,9 @@ public class AuditMiddleware
         // row after the response is sent so the client does not wait on it.
         // A new scope keeps the write off the request DbContext. Failures are
         // logged here; they are not discarded.
-        var method = context.Request.Method;
-        var path = context.Request.Path.Value ?? "";
+        // The matched route template is server-defined. The request path is not
+        // logged: it is caller-controlled and would be written into the log line.
+        var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
         context.Response.OnCompleted(async () =>
         {
             var started = Stopwatch.GetTimestamp();
@@ -62,10 +64,9 @@ public class AuditMiddleware
                 var audit = scope.ServiceProvider.GetRequiredService<ISecurityAuditService>();
                 await audit.LogSecurityEventAsync(entry);
                 _logger.LogInformation(
-                    "Operational audit write finished in {ElapsedMs} ms for {Method} {Path}",
+                    "Operational audit write finished in {ElapsedMs} ms for route {Route}",
                     (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-                    method,
-                    path);
+                    route ?? "(unmatched)");
             }
             catch (Exception ex)
             {

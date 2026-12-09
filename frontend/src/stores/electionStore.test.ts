@@ -336,6 +336,19 @@ describe("Election Store", () => {
       await expect(second).resolves.toEqual(election);
     });
 
+    it("asks for a fresh paid-channel status when the banner refreshes", async () => {
+      const { electionService } = vi.mocked(
+        await import("../services/electionService"),
+        true,
+      );
+      const election = { electionGuid: "1", name: "Fresh" } as ElectionDto;
+      electionService.getById.mockResolvedValue(election);
+
+      await electionStore.fetchElectionById("1", true);
+
+      expect(electionService.getById).toHaveBeenCalledWith("1", true);
+    });
+
     it("keeps the current election when refreshing that same election fails", async () => {
       const { electionService } = vi.mocked(
         await import("../services/electionService"),

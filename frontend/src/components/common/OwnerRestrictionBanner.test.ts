@@ -75,6 +75,9 @@ describe("OwnerRestrictionBanner", () => {
     expect(
       wrapper.find('[data-testid="owner-restriction-banner"]').exists(),
     ).toBe(false);
-    expect(electionStore.fetchElectionById).toHaveBeenCalledWith(electionGuid);
+    expect(electionStore.fetchElectionById).toHaveBeenCalledWith(
+      electionGuid,
+      true,
+    );
   });
 });

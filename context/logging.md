@@ -40,7 +40,7 @@ The console sink is Serilog. `Serilog:MinimumLevel:Override:System.Net.Http.Http
 
 A successful POST, PUT, PATCH, or DELETE still stores one `OperationalActivity` row, except auth and the other paths that already write their own. `AuditMiddleware` captures that row, then registers `Response.OnCompleted`. The insert uses a new scope, so it does not share the request `DbContext` and it does not run before the response is sent. A failure is logged at Error. The response stays successful, which is the same outcome as the previous catch that already swallowed an audit failure.
 
-Create-ballot and election-load timings are Information lines: election and ballot guids, and milliseconds. No names, codes, or addresses. Create ballot reads the location, the finalized stage, and the next number at that computer in one query, then one `SaveChanges`. It does not repair online numbers or load every ballot. A new paper ballot does not send SignalR.
+Create-ballot and election-load timings are Information lines: election and ballot guids, and milliseconds. No names, codes, or addresses. The audit timing line records the matched route template. It does not record the request path. Create ballot reads the location, the finalized stage, and the next number at that computer in one query, then one `SaveChanges`. It does not repair online numbers or load every ballot. A new paper ballot does not send SignalR.
 
 **Reason:** on Azure SQL each `SaveChanges` is its own round trip. Awaiting the audit insert kept Add Ballot, and every other mutation, waiting after the business write had already committed.
 

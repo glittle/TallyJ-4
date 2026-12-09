@@ -158,7 +158,9 @@ onMounted(() => {
     void (async () => {
       await peopleStore.initializeSignalR();
       await peopleStore.joinElection(props.electionGuid);
-      subscribeToPersonUpdates();
+      if (!panelDisposed) {
+        subscribeToPersonUpdates();
+      }
     })();
   } else {
     // The ballots page already joined FrontDesk. Subscribe for name toasts
