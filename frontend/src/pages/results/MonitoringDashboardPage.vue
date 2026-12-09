@@ -332,7 +332,7 @@ import {
 } from "@element-plus/icons-vue";
 import { ElMessageBox } from "element-plus";
 import { DateTime } from "luxon";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { signalrService } from "../../services/signalrService";
@@ -346,13 +346,16 @@ const { handleApiError } = useApiErrorHandler();
 const { showSuccessMessage, showErrorMessage } = useNotifications();
 const { t, locale } = useI18n();
 
+function routeParamId(value: unknown): string {
+  if (Array.isArray(value)) {
+    return typeof value[0] === "string" ? value[0] : "";
+  }
+  return typeof value === "string" ? value : "";
+}
+
 /** Read at call time. A snapshot taken in setup is empty if the param is not ready yet. */
 function electionId(): string {
-  const id = route.params.id;
-  if (Array.isArray(id)) {
-    return id[0] ?? "";
-  }
-  return typeof id === "string" ? id : "";
+  return routeParamId(route.params.id);
 }
 
 const monitorInfo = ref<MonitorInfoDto | null>(null);
@@ -360,8 +363,12 @@ const monitorInfo = ref<MonitorInfoDto | null>(null);
 const loading = ref(true);
 const loadFailed = ref(false);
 let lastLoadError: unknown = null;
-let initialLoadCancelled = false;
+let pageUnmounted = false;
+let loadGeneration = 0;
+/** True while the first-load retry loop is still running, so a side fetch cannot flash the error. */
+let initialLoadActive = false;
 const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+const pendingDelayResolvers = new Set<() => void>();
 const accepting = ref(false);
 const canAcceptOnlineBallots = computed(() => isFullTeller());
 const refreshInterval = ref<ReturnType<typeof setInterval> | null>(null);
@@ -465,7 +472,29 @@ onMounted(() => {
   void initializeMonitorListener();
 });
 
+watch(
+  () => route.params.id,
+  (id, previous) => {
+    const next = routeParamId(id);
+    const prev = routeParamId(previous);
+    if (next === prev) {
+      return;
+    }
+    cancelInitialLoad();
+    monitorInfo.value = null;
+    loading.value = true;
+    loadFailed.value = false;
+    lastLoadError = null;
+    if (!next || pageUnmounted) {
+      return;
+    }
+    void loadInitial();
+    void loadElectionWithRetry();
+  },
+);
+
 onUnmounted(async () => {
+  pageUnmounted = true;
   cancelInitialLoad();
   stopAutoRefresh();
   stopCloseCountdownTick();
@@ -474,20 +503,28 @@ onUnmounted(async () => {
 });
 
 function cancelInitialLoad() {
-  initialLoadCancelled = true;
-  for (const timer of pendingTimers) {
-    clearTimeout(timer);
+  loadGeneration += 1;
+  for (const finish of [...pendingDelayResolvers]) {
+    finish();
   }
-  pendingTimers.clear();
 }
 
 function delay(ms: number) {
   return new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
+    let settled = false;
+    const finish = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
       pendingTimers.delete(timer);
+      pendingDelayResolvers.delete(finish);
       resolve();
-    }, ms);
+    };
+    const timer = setTimeout(finish, ms);
     pendingTimers.add(timer);
+    pendingDelayResolvers.add(finish);
   });
 }
 
@@ -513,12 +550,13 @@ async function tryLoadElection(): Promise<boolean> {
 
 /** Fills the sidebar. Independent of the monitor GET so a hung hub join cannot block either. */
 async function loadElectionWithRetry() {
+  const generation = loadGeneration;
   if (await tryLoadElection()) {
     return;
   }
   for (const waitMs of ELECTION_LOAD_RETRY_MS) {
     await delay(waitMs);
-    if (initialLoadCancelled) {
+    if (pageUnmounted || generation !== loadGeneration) {
       return;
     }
     if (await tryLoadElection()) {
@@ -528,30 +566,38 @@ async function loadElectionWithRetry() {
 }
 
 async function loadInitial() {
+  const generation = loadGeneration;
+  const stale = () => pageUnmounted || generation !== loadGeneration;
+  initialLoadActive = true;
   loading.value = true;
-  for (let attempt = 0; attempt <= MONITOR_LOAD_RETRY_MS.length; attempt++) {
-    if (initialLoadCancelled) {
-      return;
-    }
-    const ok = await loadData(false);
-    if (initialLoadCancelled || ok) {
-      return;
-    }
-    const waitMs = MONITOR_LOAD_RETRY_MS[attempt];
-    if (waitMs === undefined) {
-      if (!monitorInfo.value) {
-        loadFailed.value = true;
-        if (lastLoadError) {
-          handleApiError(lastLoadError);
-        }
+  try {
+    for (let attempt = 0; attempt <= MONITOR_LOAD_RETRY_MS.length; attempt++) {
+      if (stale()) {
+        return;
       }
-      loading.value = false;
-      return;
+      const ok = await loadData(false);
+      if (stale() || ok) {
+        return;
+      }
+      const waitMs = MONITOR_LOAD_RETRY_MS[attempt];
+      if (waitMs === undefined) {
+        if (!monitorInfo.value) {
+          loadFailed.value = true;
+          loading.value = false;
+          if (lastLoadError) {
+            handleApiError(lastLoadError);
+          }
+        }
+        return;
+      }
+      // Keep the skeleton up across the gap. A side fetch must not clear it.
+      loading.value = true;
+      await delay(waitMs);
     }
-    // loadData's finally clears loading. Set it again before yielding so the
-    // next paint stays on the skeleton instead of the empty state.
-    loading.value = true;
-    await delay(waitMs);
+  } finally {
+    if (generation === loadGeneration) {
+      initialLoadActive = false;
+    }
   }
 }
 
@@ -563,30 +609,44 @@ function onMonitorVisible() {
 
 async function loadData(reportError = true): Promise<boolean> {
   const guid = electionId();
-  if (!guid) {
+  if (!guid || pageUnmounted) {
     return false;
   }
   try {
     loading.value = true;
     const data = await resultStore.fetchMonitorInfo(guid);
+    // The page may have unmounted, or the route may have moved on, while this
+    // request was in flight. A payload for another election is dropped too.
+    if (pageUnmounted || electionId() !== guid) {
+      return false;
+    }
     if (!data) {
       throw new Error("Monitor data was empty");
+    }
+    if (!sameElection(data.electionGuid)) {
+      return false;
     }
     monitorInfo.value = data;
     loadFailed.value = false;
     lastLoadError = null;
     return true;
   } catch (error) {
-    lastLoadError = error;
-    if (!monitorInfo.value) {
-      loadFailed.value = true;
+    if (pageUnmounted || electionId() !== guid) {
+      return false;
     }
+    lastLoadError = error;
+    // loadFailed is set only by loadInitial, after its retries are exhausted.
+    // Setting it here flashes the error when a visibility reload fails during
+    // that wait.
     if (reportError) {
       handleApiError(error);
     }
     return false;
   } finally {
-    loading.value = false;
+    const stillCurrent = !pageUnmounted && electionId() === guid;
+    if (stillCurrent && !(initialLoadActive && !monitorInfo.value)) {
+      loading.value = false;
+    }
   }
 }
 

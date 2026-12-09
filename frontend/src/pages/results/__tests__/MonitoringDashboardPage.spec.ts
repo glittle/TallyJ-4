@@ -24,6 +24,7 @@ const {
   mockRefreshMonitor,
   mockGetComputerCode,
   mockHandleApiError,
+  routeBox,
 } = vi.hoisted(() => ({
   mockGetSummary: vi.fn(),
   mockAcceptAll: vi.fn(),
@@ -41,6 +42,9 @@ const {
   mockRefreshMonitor: vi.fn(),
   mockGetComputerCode: vi.fn(),
   mockHandleApiError: vi.fn(),
+  routeBox: {
+    route: null as { params: { id: string } } | null,
+  },
   mockElection: {
     electionGuid: "election-1",
     onlineCloseIsEstimate: true,
@@ -50,10 +54,21 @@ const {
   },
 }));
 
-vi.mock("vue-router", () => ({
-  useRoute: () => ({ params: { id: "election-1" } }),
-  useRouter: () => ({ push: vi.fn() }),
-}));
+vi.mock("vue-router", async () => {
+  const { reactive } = await import("vue");
+  const route = reactive({ params: { id: "election-1" } });
+  routeBox.route = route;
+  return {
+    useRoute: () => route,
+    useRouter: () => ({ push: vi.fn() }),
+  };
+});
+
+beforeEach(() => {
+  if (routeBox.route) {
+    routeBox.route.params.id = "election-1";
+  }
+});
 
 vi.mock("@/domain/guestTellerAccess", () => ({
   isFullTeller: () => true,
@@ -1049,6 +1064,104 @@ describe("MonitoringDashboardPage initial load", () => {
       wrapper.unmount();
     } finally {
       mockElection.electionGuid = "election-1";
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a monitor payload for a different election", async () => {
+    mockFetchMonitor
+      .mockResolvedValueOnce(
+        copyMonitor({}, { electionGuid: "other-election", totalBallots: 99 }),
+      )
+      .mockReturnValue(new Promise(() => {}));
+
+    const wrapper = mountPending();
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain("99");
+    expect(
+      wrapper.find("[data-testid='method-count-in-person']").exists(),
+    ).toBe(false);
+    expect(wrapper.find("[data-testid='monitor-loading']").exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("reloads when the route election changes and ignores a late response", async () => {
+    let resolveFirst: (value: MonitorInfoDto) => void = () => {};
+    mockFetchMonitor.mockImplementation((guid: string) => {
+      if (guid === "election-1") {
+        return new Promise<MonitorInfoDto>((resolve) => {
+          resolveFirst = resolve;
+        });
+      }
+      return Promise.resolve(
+        copyMonitor({}, { electionGuid: guid, totalBallots: 42 }),
+      );
+    });
+
+    const wrapper = mountPending();
+    await flushPromises();
+    expect(mockFetchMonitor).toHaveBeenCalledWith("election-1");
+
+    routeBox.route!.params.id = "election-2";
+    await flushPromises();
+
+    expect(mockFetchMonitor).toHaveBeenCalledWith("election-2");
+    expect(wrapper.text()).toContain("42");
+
+    resolveFirst(
+      copyMonitor({}, { electionGuid: "election-1", totalBallots: 77 }),
+    );
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("42");
+    expect(wrapper.text()).not.toContain("77");
+    wrapper.unmount();
+  });
+
+  it("does not show the load error when a visibility reload fails during a retry wait", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    try {
+      mockFetchMonitor.mockReset().mockRejectedValue(new Error("offline"));
+      const wrapper = mountPending();
+      await flushPromises();
+
+      expect(wrapper.find("[data-testid='monitor-loading']").exists()).toBe(
+        true,
+      );
+      expect(wrapper.find("[data-testid='monitor-load-error']").exists()).toBe(
+        false,
+      );
+
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "hidden",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "visible",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flushPromises();
+
+      expect(wrapper.find("[data-testid='monitor-load-error']").exists()).toBe(
+        false,
+      );
+      expect(wrapper.find("[data-testid='monitor-empty']").exists()).toBe(
+        false,
+      );
+      expect(wrapper.find("[data-testid='monitor-loading']").exists()).toBe(
+        true,
+      );
+      wrapper.unmount();
+    } finally {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "visible",
+      });
       vi.useRealTimers();
     }
   });

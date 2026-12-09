@@ -53,8 +53,8 @@ watch(
     }
 
     // The hub join can sit on a cold SignalR negotiate. The sidebar only
-    // needs the election record, so that fetch must not wait for the join.
-    // A failed fetch leaves the sidebar skeleton; the monitor page retries it.
+    // needs the election record, so this fetch does not wait for the join.
+    // A failed fetch is not retried here. Only the monitor page retries it.
     void electionStore.setActiveElectionHub(newId);
     if (electionStore.currentElection?.electionGuid !== newId) {
       void electionStore.fetchElectionById(newId).catch(() => {
