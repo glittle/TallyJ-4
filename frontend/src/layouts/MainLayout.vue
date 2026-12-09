@@ -49,7 +49,8 @@ watch(
   (newId) => {
     if (newId) {
       // The sidebar skeleton stays until currentElection matches the route.
-      // Hub negotiate/join must not gate that fetch.
+      // Hub negotiate/join must not gate that fetch. A failed fetch is not
+      // retried here; only the monitor page retries it.
       const hubReady = electionStore.setActiveElectionHub(newId);
       const electionReady = sameElectionGuid(
         electionStore.currentElection?.electionGuid,
