@@ -15,6 +15,7 @@ using Backend.Identity;
 using Backend.DTOs.Security;
 using Backend.Helpers;
 using Backend.Middleware;
+using Backend.Filters;
 using Backend.Services;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.Authentication;
@@ -35,6 +36,7 @@ public partial class AuthController
     /// </summary>
     [AllowAnonymous]
     [HttpPost("forgotPassword")]
+    [RequireTurnstile(TurnstileVerifier.Actions.PasswordReset)]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
         var blocked = RejectOfficerSignIn(CurrentSignIn().Officers.Local);
@@ -64,6 +66,7 @@ public partial class AuthController
     /// </summary>
     [AllowAnonymous]
     [HttpPost("resetPassword")]
+    [RequireTurnstile(TurnstileVerifier.Actions.ResetPassword)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
         var blocked = RejectOfficerSignIn(CurrentSignIn().Officers.Local);

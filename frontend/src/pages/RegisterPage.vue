@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
 import { useSignInCapabilities } from "@/composables/useSignInCapabilities";
+import { TurnstileAction } from "@/domain/turnstile";
 import { useNotifications } from "@/composables/useNotifications";
 import { getAppConfig } from "@/config/appConfig";
 import { localPasswordProblems } from "@/domain/localPasswordRules";
 import { authService } from "@/services/authService";
-import { extractApiErrorMessage } from "@/utils/errorHandler";
+import { resolveUserFacingApiError } from "@/utils/errorHandler";
 import type { FormInstance, FormRules } from "element-plus";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -44,6 +46,10 @@ const inviteLoading = ref(false);
 const submitted = ref(false);
 
 const registerFormRef = ref<FormInstance>();
+const turnstileRef = ref<{
+  tokenForSubmit: () => string | null | undefined;
+  reset: () => void;
+} | null>(null);
 const loading = ref(false);
 
 const registerForm = reactive({
@@ -150,6 +156,12 @@ const handleRegister = async () => {
       return;
     }
 
+    const turnstileToken = turnstileRef.value?.tokenForSubmit();
+    if (turnstileToken === null) {
+      showErrorMessage(t("auth.errors.turnstileNotReady"));
+      return;
+    }
+
     loading.value = true;
     try {
       const payload = {
@@ -159,11 +171,17 @@ const handleRegister = async () => {
         confirmPassword: registerForm.confirmPassword,
       };
       const response = inviteToken.value
-        ? await authService.registerWithInvite({
-            token: inviteToken.value,
-            ...payload,
-          })
-        : await authService.register(payload);
+        ? await authService.registerWithInvite(
+            {
+              token: inviteToken.value,
+              ...payload,
+            },
+            ...(turnstileToken ? [turnstileToken] : []),
+          )
+        : await authService.register(
+            payload,
+            ...(turnstileToken ? [turnstileToken] : []),
+          );
       submitted.value = true;
       if (response.requiresEmailVerification) {
         showSuccessMessage(t("auth.registerCheckEmail"));
@@ -171,8 +189,13 @@ const handleRegister = async () => {
         showSuccessMessage(t("auth.registerSuccess"));
       }
     } catch (error) {
-      showErrorMessage(extractApiErrorMessage(error));
+      showErrorMessage(
+        resolveUserFacingApiError(error, t("auth.errors.registerFailed")),
+      );
     } finally {
+      if (turnstileToken) {
+        turnstileRef.value?.reset();
+      }
       loading.value = false;
     }
   });
@@ -315,6 +338,15 @@ onMounted(async () => {
             show-password
           />
         </el-form-item>
+
+        <TurnstileWidget
+          ref="turnstileRef"
+          :action="
+            inviteToken
+              ? TurnstileAction.registerInvite
+              : TurnstileAction.register
+          "
+        />
 
         <el-form-item>
           <el-button

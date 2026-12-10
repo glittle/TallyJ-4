@@ -15,6 +15,7 @@ using Backend.Identity;
 using Backend.DTOs.Security;
 using Backend.Helpers;
 using Backend.Middleware;
+using Backend.Filters;
 using Backend.Services;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.Authentication;
@@ -35,6 +36,7 @@ public partial class AuthController
     /// </summary>
     [AllowAnonymous]
     [HttpPost("registerAccount")]
+    [RequireTurnstile(TurnstileVerifier.Actions.Register)]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
         var blocked = RejectOfficerSignIn(CurrentSignIn().Officers.Local);
@@ -105,6 +107,7 @@ public partial class AuthController
     /// </summary>
     [AllowAnonymous]
     [HttpPost("registerWithInvite")]
+    [RequireTurnstile(TurnstileVerifier.Actions.RegisterInvite)]
     public async Task<IActionResult> RegisterWithInvite([FromBody] RegisterWithInviteRequest request)
     {
         var blocked = RejectOfficerSignIn(CurrentSignIn().Officers.Local);
@@ -242,6 +245,7 @@ public partial class AuthController
     /// <returns>A teller authentication response with a limited JWT if successful.</returns>
     [AllowAnonymous]
     [HttpPost("teller-login")]
+    [RequireTurnstile(TurnstileVerifier.Actions.TellerJoin)]
     public async Task<IActionResult> TellerLogin([FromBody] TellerLoginRequest request)
     {
         var clientIp = HttpContext.GetClientIpAddress();

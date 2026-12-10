@@ -63,7 +63,8 @@ public static class SignInCapabilities
                 Voice = votersPhone && Offer(Flag("SignIn:Voters:Voice", true), twilio),
                 WhatsApp = votersPhone && Offer(Flag("SignIn:Voters:WhatsApp", true), whatsApp),
                 DirectCode = Flag("SignIn:Voters:DirectCode", true)
-            }
+            },
+            Turnstile = TurnstileSettings.ForClient(configuration)
         };
     }
 
@@ -142,6 +143,11 @@ public sealed class SignInCapabilitySet
 {
     public OfficerSignInCapabilities Officers { get; init; } = new();
     public VoterSignInCapabilities Voters { get; init; } = new();
+
+    /// <summary>
+    /// Public Turnstile site key. Empty and the widget stays off when the secret is not configured.
+    /// </summary>
+    public TurnstileClientSettings Turnstile { get; init; } = new();
 }
 
 public sealed class OfficerSignInCapabilities

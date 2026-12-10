@@ -311,10 +311,18 @@ export const useAuthStore = defineStore("auth", () => {
     return processOAuthLogin(authService.kakaoLogin, accessToken, "Kakao");
   }
 
-  async function tellerLogin(electionGuid: string, accessCode: string) {
+  async function tellerLogin(
+    electionGuid: string,
+    accessCode: string,
+    turnstileToken?: string,
+  ) {
     clearClientSessionSelections();
     try {
-      const response = await authService.tellerLogin(electionGuid, accessCode);
+      const response = await authService.tellerLogin(
+        electionGuid,
+        accessCode,
+        turnstileToken,
+      );
 
       // Update auth store state from cookies
       const cookieData = secureTokenService.refreshAuthData();

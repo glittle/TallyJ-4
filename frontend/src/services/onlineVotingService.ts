@@ -25,6 +25,7 @@ import type {
   OnlineVotingSubmitOnlineBallotDto,
   OnlineVotingVerifyCodeDto,
 } from "@/api/gen/configService/types.gen";
+import { turnstileHeaders } from "@/domain/turnstile";
 import type { TelegramLoginRequest } from "../types";
 
 function requireData<T>(data: T | undefined, context: string): T {
@@ -37,8 +38,12 @@ function requireData<T>(data: T | undefined, context: string): T {
 export const onlineVotingService = {
   async requestCode(
     data: OnlineVotingRequestCodeDto,
+    turnstileToken?: string,
   ): Promise<{ messageKey: string; channelToken?: string | null }> {
-    const response = await postApiOnlineVotingRequestCode({ body: data });
+    const response = await postApiOnlineVotingRequestCode({
+      body: data,
+      headers: turnstileHeaders(turnstileToken),
+    });
     const payload = requireData(response.data, "requestCode") as {
       messageKey?: string | null;
       channelToken?: string | null;

@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
+import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
+import { TurnstileAction } from "@/domain/turnstile";
 import { localPasswordProblems } from "@/domain/localPasswordRules";
 import { authService } from "../services/authService";
 import { useSignInCapabilities } from "@/composables/useSignInCapabilities";
@@ -27,6 +29,10 @@ const email = queryValue(route.query.email).trim();
 const token = queryValue(route.query.token);
 
 const formRef = ref<FormInstance>();
+const turnstileRef = ref<{
+  tokenForSubmit: () => string | null | undefined;
+  reset: () => void;
+} | null>(null);
 const loading = ref(false);
 const phase = ref<"form" | "success" | "invalid">(
   email && token ? "form" : "invalid",
@@ -133,6 +139,12 @@ async function submit() {
     return;
   }
 
+  const turnstileToken = turnstileRef.value?.tokenForSubmit();
+  if (turnstileToken === null) {
+    formError.value = t("auth.errors.turnstileNotReady");
+    return;
+  }
+
   loading.value = true;
   try {
     await authService.resetPassword(
@@ -140,6 +152,7 @@ async function submit() {
       token,
       form.password,
       form.confirmPassword,
+      ...(turnstileToken ? [turnstileToken] : []),
     );
     form.password = "";
     form.confirmPassword = "";
@@ -167,6 +180,9 @@ async function submit() {
     }
     formError.value = describeError(error).join(" ");
   } finally {
+    if (turnstileToken) {
+      turnstileRef.value?.reset();
+    }
     loading.value = false;
   }
 }
@@ -249,6 +265,11 @@ function goToLogin() {
                 data-testid="reset-password-confirm"
               />
             </el-form-item>
+
+            <TurnstileWidget
+              ref="turnstileRef"
+              :action="TurnstileAction.resetPassword"
+            />
 
             <p
               v-if="formError"

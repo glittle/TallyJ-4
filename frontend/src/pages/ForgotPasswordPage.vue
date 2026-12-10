@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
+import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
+import { TurnstileAction } from "@/domain/turnstile";
 import { authService } from "../services/authService";
 import { useSignInCapabilities } from "@/composables/useSignInCapabilities";
 import { resolveUserFacingApiError } from "@/utils/errorHandler";
@@ -10,6 +12,10 @@ const { t } = useI18n();
 const { officers, loaded, load } = useSignInCapabilities();
 
 const formRef = ref<FormInstance>();
+const turnstileRef = ref<{
+  tokenForSubmit: () => string | null | undefined;
+  reset: () => void;
+} | null>(null);
 const loading = ref(false);
 const sent = ref(false);
 const formError = ref("");
@@ -66,9 +72,18 @@ async function submit() {
     return;
   }
 
+  const turnstileToken = turnstileRef.value?.tokenForSubmit();
+  if (turnstileToken === null) {
+    formError.value = t("auth.errors.turnstileNotReady");
+    return;
+  }
+
   loading.value = true;
   try {
-    await authService.forgotPassword(form.email.trim());
+    await authService.forgotPassword(
+      form.email.trim(),
+      ...(turnstileToken ? [turnstileToken] : []),
+    );
     sent.value = true;
   } catch (error) {
     sent.value = false;
@@ -77,6 +92,9 @@ async function submit() {
       t("auth.forgotPasswordPage.unavailable"),
     );
   } finally {
+    if (turnstileToken) {
+      turnstileRef.value?.reset();
+    }
     loading.value = false;
   }
 }
@@ -129,6 +147,11 @@ async function submit() {
                 data-testid="forgot-password-email"
               />
             </el-form-item>
+
+            <TurnstileWidget
+              ref="turnstileRef"
+              :action="TurnstileAction.passwordReset"
+            />
 
             <p
               v-if="formError"

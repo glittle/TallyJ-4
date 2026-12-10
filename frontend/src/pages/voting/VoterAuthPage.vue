@@ -15,7 +15,9 @@ import {
 } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
 import VoterAuthFaq from "@/components/voting/VoterAuthFaq.vue";
+import { TurnstileAction } from "@/domain/turnstile";
 import VoterAuthRequestTabs from "@/components/voting/VoterAuthRequestTabs.vue";
 import VoterAuthVerifyStep from "@/components/voting/VoterAuthVerifyStep.vue";
 import { useNotifications } from "../../composables/useNotifications";
@@ -91,6 +93,10 @@ const phoneForm = ref({
 const codeForm = ref({ code: "" });
 const verificationForm = ref({ voterId: "", verifyCode: "" });
 const loading = ref(false);
+const turnstileRef = ref<{
+  tokenForSubmit: () => string | null | undefined;
+  reset: () => void;
+} | null>(null);
 
 const voterSignIn = computed(() => {
   const offered = voters.value;
@@ -219,40 +225,66 @@ async function finishCodeRequest(
   }
 }
 
+function voterTurnstileToken(): string | null | undefined {
+  return turnstileRef.value?.tokenForSubmit();
+}
+
 async function handleRequestEmailCode() {
+  const turnstileToken = voterTurnstileToken();
+  if (turnstileToken === null) {
+    showVoterError(t("auth.errors.turnstileNotReady"));
+    return;
+  }
   try {
     loading.value = true;
     const { messageKey, channelToken } =
-      await onlineVotingStore.requestVerificationCode({
-        voterId: emailForm.value.email,
-        voterIdType: "E",
-        deliveryMethod: "email",
-      });
+      await onlineVotingStore.requestVerificationCode(
+        {
+          voterId: emailForm.value.email,
+          voterIdType: "E",
+          deliveryMethod: "email",
+        },
+        ...(turnstileToken ? [turnstileToken] : []),
+      );
     await finishCodeRequest(emailForm.value.email, messageKey, channelToken);
   } catch (error) {
     showVoterError(
       resolveUserFacingApiError(error, t("voting.auth.email.sendFailed")),
     );
   } finally {
+    if (turnstileToken) {
+      turnstileRef.value?.reset();
+    }
     loading.value = false;
   }
 }
 
 async function handleRequestPhoneCode() {
+  const turnstileToken = voterTurnstileToken();
+  if (turnstileToken === null) {
+    showVoterError(t("auth.errors.turnstileNotReady"));
+    return;
+  }
   try {
     loading.value = true;
     const { messageKey, channelToken } =
-      await onlineVotingStore.requestVerificationCode({
-        voterId: phoneForm.value.phone,
-        voterIdType: "P",
-        deliveryMethod: phoneForm.value.deliveryMethod,
-      });
+      await onlineVotingStore.requestVerificationCode(
+        {
+          voterId: phoneForm.value.phone,
+          voterIdType: "P",
+          deliveryMethod: phoneForm.value.deliveryMethod,
+        },
+        ...(turnstileToken ? [turnstileToken] : []),
+      );
     await finishCodeRequest(phoneForm.value.phone, messageKey, channelToken);
   } catch (error) {
     showVoterError(
       resolveUserFacingApiError(error, t("voting.auth.phone.sendFailed")),
     );
   } finally {
+    if (turnstileToken) {
+      turnstileRef.value?.reset();
+    }
     loading.value = false;
   }
 }
@@ -430,6 +462,13 @@ onBeforeUnmount(() => {
         >
           {{ $t("voting.auth.none") }}
         </p>
+        <TurnstileWidget
+          v-if="
+            step === 'request' && (voterSignIn?.email || voterSignIn?.phone)
+          "
+          ref="turnstileRef"
+          :action="TurnstileAction.voterCode"
+        />
         <VoterAuthRequestTabs
           v-if="step === 'request' && voterSignIn && anyVoterMethod"
           ref="requestTabsRef"

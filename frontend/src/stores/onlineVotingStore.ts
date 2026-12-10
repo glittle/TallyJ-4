@@ -103,10 +103,16 @@ export const useOnlineVotingStore = defineStore("onlineVoting", () => {
     return restorePromise;
   }
 
-  async function requestVerificationCode(data: RequestCodeDto) {
+  async function requestVerificationCode(
+    data: RequestCodeDto,
+    turnstileToken?: string,
+  ) {
     try {
       loading.value = true;
-      const response = await onlineVotingService.requestCode(data);
+      const response = await onlineVotingService.requestCode(
+        data,
+        turnstileToken,
+      );
       return {
         messageKey: response.messageKey,
         channelToken: response.channelToken ?? null,

@@ -1,8 +1,10 @@
 using Backend.Configuration;
 using Backend.DTOs.OnlineVoting;
+using Backend.Filters;
 using Backend.Helpers;
 using Backend.Middleware;
 using Backend.Services;
+using Backend.Services.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
@@ -45,6 +47,7 @@ public class OnlineVotingController : ControllerBase
     /// <returns>A success message regardless of whether the code was sent.</returns>
     [HttpPost("requestCode")]
     [AllowAnonymous]
+    [RequireTurnstile(TurnstileVerifier.Actions.VoterCode)]
     public async Task<ActionResult<RequestCodeResponseDto>> RequestCode([FromBody] RequestCodeDto dto)
     {
         var voters = SignInCapabilities.Evaluate(_configuration, _hostEnvironment).Voters;

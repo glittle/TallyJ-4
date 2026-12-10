@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
 import { useNotifications } from "@/composables/useNotifications";
+import { TurnstileAction } from "@/domain/turnstile";
 import { ArrowLeft } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
-import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { getApiPublicElections } from "@/api/gen/configService";
@@ -28,6 +30,11 @@ const { showSuccessMessage, showErrorMessage } = useNotifications();
 const authStore = useAuthStore();
 
 const joinFormRef = ref<FormInstance>();
+const turnstileRef = ref<{
+  tokenForSubmit: () => string | null | undefined;
+  reset: () => void;
+  whenReady: () => Promise<void>;
+} | null>(null);
 const loading = ref(false);
 const loadingElections = ref(false);
 const elections = ref<AvailableElection[]>([]);
@@ -136,11 +143,18 @@ const handleJoin = async () => {
       return;
     }
 
+    const turnstileToken = turnstileRef.value?.tokenForSubmit();
+    if (turnstileToken === null) {
+      showErrorMessage(t("auth.errors.turnstileNotReady"));
+      return;
+    }
+
     loading.value = true;
     try {
       const result = await authStore.tellerLogin(
         joinForm.electionGuid,
         joinForm.accessCode,
+        ...(turnstileToken ? [turnstileToken] : []),
       );
 
       showSuccessMessage(t("auth.tellerJoin.joinSuccess"));
@@ -160,6 +174,9 @@ const handleJoin = async () => {
         resolveUserFacingApiError(error, t("auth.tellerJoin.invalidElection")),
       );
     } finally {
+      if (turnstileToken) {
+        turnstileRef.value?.reset();
+      }
       loading.value = false;
     }
   });
@@ -207,8 +224,10 @@ onMounted(async () => {
   await Promise.all([fetchAvailableElections(), setupPublicHub()]);
 
   if (prefilledFromUrl.value && electionGuid) {
-    // Prefill from share link, then join immediately
+    // Prefill from share link, then join once the invisible check has a token.
     joinForm.electionGuid = electionGuid;
+    await nextTick();
+    await turnstileRef.value?.whenReady();
     await handleJoin();
   }
 
@@ -289,6 +308,11 @@ onBeforeUnmount(() => {
               type="text"
             />
           </el-form-item>
+
+          <TurnstileWidget
+            ref="turnstileRef"
+            :action="TurnstileAction.tellerJoin"
+          />
 
           <div class="login-actions">
             <el-button

@@ -511,7 +511,8 @@ export const BackendSecurityEventType = {
     49: 49,
     50: 50,
     51: 51,
-    52: 52
+    52: 52,
+    53: 53
 } as const;
 
 export type BackendSecurityEventType = typeof BackendSecurityEventType[keyof typeof BackendSecurityEventType];
@@ -566,6 +567,12 @@ export type ConfigurationOfficerSignInCapabilities = {
 export type ConfigurationSignInCapabilitySet = {
     officers?: ConfigurationOfficerSignInCapabilities;
     voters?: ConfigurationVoterSignInCapabilities;
+    turnstile?: ConfigurationTurnstileClientSettings;
+};
+
+export type ConfigurationTurnstileClientSettings = {
+    enabled?: boolean;
+    siteKey?: string | null;
 };
 
 export type ConfigurationVoterSignInCapabilities = {
@@ -2507,6 +2514,7 @@ export type ConfigurationOfficerSignInCapabilitiesWritable = {
 export type ConfigurationSignInCapabilitySetWritable = {
     officers?: ConfigurationOfficerSignInCapabilitiesWritable;
     voters?: ConfigurationVoterSignInCapabilities;
+    turnstile?: ConfigurationTurnstileClientSettings;
 };
 
 export type ElectionsElectionSummaryDtoWritable = {
