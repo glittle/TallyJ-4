@@ -6,6 +6,8 @@ Officer methods and voter methods are separate. Guest teller entry is not in thi
 
 `GET /api/auth/sign-in-capabilities` is what the login pages use. It is the effective list: flag on, and outside Development and Testing the provider settings below are present. A flag does not invent missing credentials. Turning a method off rejects new sign-in calls. It does not sign anyone out.
 
+The same response includes `turnstile.enabled` and `turnstile.siteKey`. Both `Turnstile:SiteKey` and `Turnstile:SecretKey` must be set or the widget stays off. The secret is not in this response. See `docs/DEPLOYMENT.md`.
+
 ## Keys and defaults
 
 | Key | Default | Needs |

@@ -10905,7 +10905,8 @@
           49,
           50,
           51,
-          52
+          52,
+          53
         ],
         "type": "integer",
         "format": "int32"
@@ -11076,6 +11077,22 @@
           },
           "voters": {
             "$ref": "#/components/schemas/Configuration_VoterSignInCapabilities"
+          },
+          "turnstile": {
+            "$ref": "#/components/schemas/Configuration_TurnstileClientSettings"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Configuration_TurnstileClientSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "siteKey": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

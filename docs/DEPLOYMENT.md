@@ -57,8 +57,59 @@ Common optional settings:
 - `GreenApi__*`
 - `Telegram__*`
 - `SuperAdmin__Emails`
+- `Turnstile__SiteKey` and `Turnstile__SecretKey` (both required to turn Cloudflare Turnstile on; see below)
+- `Turnstile__FailOpenWhenUnreachable` (optional, default true; see below)
 
 Prefer environment variables, secret stores, or deployment-platform secret management.
+
+## Cloudflare Turnstile
+
+Turnstile is the bot check on anonymous requests that send a message or create a row: voter code request (email, SMS, voice, WhatsApp), forgot-password, guest teller join, open registration, invite registration, and the password-reset form. Officer login, ballot entry, and the online ballot page are not checked.
+
+The check runs on the server. The browser token is sent in the `CF-Turnstile-Response` header. The API posts it, the secret, and the visitor IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`. A missing token or a rejected token refuses the request with `auth.errors.turnstileFailed`, writes a `TurnstileRejected` audit row, and does not send or write. The audit row does not store the token.
+
+`Turnstile:FailOpenWhenUnreachable` defaults to true. A timeout, a network error, or an HTTP 5xx from siteverify then allows the request, logs a warning, and writes a `TurnstileBypassed` audit row. Set it to false to refuse those requests as well. An HTTP 4xx, or a body that cannot be read, still refuses the request. Glen will confirm the default.
+
+When either key is missing, Turnstile is off: the widget is not rendered and the check is skipped. Startup logs one line: `Turnstile is on. If siteverify cannot be reached, the request is allowed.` when the flag is true, `Turnstile is on. If siteverify cannot be reached, the request is refused.` when it is false, or `Turnstile is off: Turnstile:SiteKey and Turnstile:SecretKey must both be set. The widget is not rendered and checks are skipped.`
+
+The SPA reads `turnstile.enabled` and `turnstile.siteKey` from `GET /api/auth/sign-in-capabilities`. The secret is never sent to the browser.
+
+### Keys
+
+Set both values in the same place as the other secrets. Later files override earlier ones. The repo `appsettings.json` leaves them empty, which keeps Turnstile off.
+
+- `C:\AppSettings\TallyJ4.json`
+- `C:\AppSettings\TallyJ4.{SiteType}.json` (for example `TallyJ4.Production.json`)
+- the file named by `TALLYJ_CONFIG_PATH`
+- environment variables `Turnstile__SiteKey`, `Turnstile__SecretKey`, and `Turnstile__FailOpenWhenUnreachable`
+
+```json
+"Turnstile": {
+  "SiteKey": "<site key from the widget>",
+  "SecretKey": "<secret key from the widget>",
+  "FailOpenWhenUnreachable": true
+}
+```
+
+A value that is blank or starts with `<` does not count as configured.
+
+### Create the widget
+
+1. Log in to the Cloudflare dashboard and open the account (Turnstile is account-level).
+2. Open **Turnstile** and choose **Add widget**.
+3. Name it, for example `TallyJ`.
+4. Set the widget mode to **Managed**. The pages use the managed widget in invisible-until-needed mode (`appearance: interaction-only`). It stays hidden unless Cloudflare asks the visitor to complete a check, and the page refreshes the token when it expires.
+5. Add these hostnames, without `https://`:
+   - `uat.v4.tallyj.com`
+   - `v4.tallyj.com` (production)
+6. Create the widget and copy the site key and the secret key into the settings above.
+7. Restart the process and confirm the startup line says Turnstile is on.
+
+Add `localhost` only when you want a real widget on the local dev server (`https://localhost:8095`). Cloudflare's dummy test keys work on any hostname and are not created in the dashboard. The always-pass pair is site key `1x00000000000000000000AA` and secret `1x0000000000000000000000000000000AA`. The always-fail pair is site key `2x00000000000000000000AB` and secret `2x0000000000000000000000000000000AA`. Do not use those secrets on a public host.
+
+### Content-Security-Policy
+
+The app does not send a Content-Security-Policy header. If the host or a copied sample does, allow `https://challenges.cloudflare.com` on `script-src`, `frame-src`, `child-src`, and `connect-src`. The sample in `docs/ADMIN_GUIDE.md` includes those origins. The Turnstile script is loaded only on the pages that show the widget, not from `index.html`.
 
 ## Required frontend configuration
 

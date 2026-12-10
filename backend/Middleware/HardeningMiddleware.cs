@@ -20,7 +20,10 @@ public class HardeningMiddleware
             context.Response.Headers.Remove("X-Powered-By");
             context.Response.Headers.Remove("Server");
 
-            // Add security hardening headers
+            // Add security hardening headers.
+            // This middleware does not set Content-Security-Policy. A host that adds one
+            // must allow https://challenges.cloudflare.com on script-src, frame-src,
+            // child-src, and connect-src, or the Turnstile widget cannot run.
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
             context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";

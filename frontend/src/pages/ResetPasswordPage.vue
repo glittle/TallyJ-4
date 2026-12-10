@@ -3,6 +3,9 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
+import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
+import { TurnstileAction } from "@/domain/turnstile";
+import type { TurnstileDecision } from "@/composables/useTurnstile";
 import { localPasswordProblems } from "@/domain/localPasswordRules";
 import { authService } from "../services/authService";
 import { useSignInCapabilities } from "@/composables/useSignInCapabilities";
@@ -27,6 +30,10 @@ const email = queryValue(route.query.email).trim();
 const token = queryValue(route.query.token);
 
 const formRef = ref<FormInstance>();
+const turnstileRef = ref<{
+  tokenForSubmit: () => Promise<TurnstileDecision>;
+  reset: () => void;
+} | null>(null);
 const loading = ref(false);
 const phase = ref<"form" | "success" | "invalid">(
   email && token ? "form" : "invalid",
@@ -106,7 +113,7 @@ function describeError(error: unknown): string[] {
 }
 
 async function submit() {
-  if (phase.value !== "form") {
+  if (loading.value || phase.value !== "form") {
     return;
   }
 
@@ -134,12 +141,20 @@ async function submit() {
   }
 
   loading.value = true;
+  let turnstileToken: string | undefined;
   try {
+    const decision = await turnstileRef.value?.tokenForSubmit();
+    if (decision && !decision.proceed) {
+      formError.value = t(decision.messageKey);
+      return;
+    }
+    turnstileToken = decision?.token;
     await authService.resetPassword(
       email,
       token,
       form.password,
       form.confirmPassword,
+      ...(turnstileToken ? [turnstileToken] : []),
     );
     form.password = "";
     form.confirmPassword = "";
@@ -167,6 +182,9 @@ async function submit() {
     }
     formError.value = describeError(error).join(" ");
   } finally {
+    if (turnstileToken) {
+      turnstileRef.value?.reset();
+    }
     loading.value = false;
   }
 }
@@ -250,6 +268,11 @@ function goToLogin() {
               />
             </el-form-item>
 
+            <TurnstileWidget
+              ref="turnstileRef"
+              :action="TurnstileAction.newLogin"
+            />
+
             <p
               v-if="formError"
               class="reset-password-error"
@@ -264,6 +287,7 @@ function goToLogin() {
               type="primary"
               class="submit-btn"
               :loading="loading"
+              :disabled="loading"
               data-testid="reset-password-submit"
             >
               {{ t("auth.resetPasswordPage.submit") }}

@@ -1662,7 +1662,8 @@ export const Backend_SecurityEventTypeSchema = {
         49,
         50,
         51,
-        52
+        52,
+        53
     ],
     type: 'integer',
     format: 'int32'
@@ -1839,6 +1840,23 @@ export const Configuration_SignInCapabilitySetSchema = {
         },
         voters: {
             $ref: '#/components/schemas/Configuration_VoterSignInCapabilities'
+        },
+        turnstile: {
+            $ref: '#/components/schemas/Configuration_TurnstileClientSettings'
+        }
+    },
+    additionalProperties: false
+} as const;
+
+export const Configuration_TurnstileClientSettingsSchema = {
+    type: 'object',
+    properties: {
+        enabled: {
+            type: 'boolean'
+        },
+        siteKey: {
+            type: 'string',
+            nullable: true
         }
     },
     additionalProperties: false
@@ -8631,6 +8649,9 @@ export const Configuration_SignInCapabilitySetWritableSchema = {
         },
         voters: {
             $ref: '#/components/schemas/Configuration_VoterSignInCapabilities'
+        },
+        turnstile: {
+            $ref: '#/components/schemas/Configuration_TurnstileClientSettings'
         }
     },
     additionalProperties: false

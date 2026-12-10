@@ -73,6 +73,7 @@ public static class ProgramServiceRegistration
         services.AddScoped<EncryptionService>();
 
         services.AddScoped<ISecurityAuditService, SecurityAuditService>();
+        services.AddSingleton<ITurnstileVerifier, TurnstileVerifier>();
         services.AddScoped<ITellerLoginLockoutService, TellerLoginLockoutService>();
         services.AddScoped<PaidSendCounters>();
         services.AddScoped<ICodeSendClock, SystemCodeSendClock>();

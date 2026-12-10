@@ -2,6 +2,9 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
+import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
+import { TurnstileAction } from "@/domain/turnstile";
+import type { TurnstileDecision } from "@/composables/useTurnstile";
 import { authService } from "../services/authService";
 import { useSignInCapabilities } from "@/composables/useSignInCapabilities";
 import { resolveUserFacingApiError } from "@/utils/errorHandler";
@@ -10,6 +13,10 @@ const { t } = useI18n();
 const { officers, loaded, load } = useSignInCapabilities();
 
 const formRef = ref<FormInstance>();
+const turnstileRef = ref<{
+  tokenForSubmit: () => Promise<TurnstileDecision>;
+  reset: () => void;
+} | null>(null);
 const loading = ref(false);
 const sent = ref(false);
 const formError = ref("");
@@ -54,7 +61,7 @@ function emailProblem(value: string): string | null {
 }
 
 async function submit() {
-  if (localOff.value) {
+  if (loading.value || localOff.value) {
     return;
   }
 
@@ -67,8 +74,18 @@ async function submit() {
   }
 
   loading.value = true;
+  let turnstileToken: string | undefined;
   try {
-    await authService.forgotPassword(form.email.trim());
+    const decision = await turnstileRef.value?.tokenForSubmit();
+    if (decision && !decision.proceed) {
+      formError.value = t(decision.messageKey);
+      return;
+    }
+    turnstileToken = decision?.token;
+    await authService.forgotPassword(
+      form.email.trim(),
+      ...(turnstileToken ? [turnstileToken] : []),
+    );
     sent.value = true;
   } catch (error) {
     sent.value = false;
@@ -77,6 +94,9 @@ async function submit() {
       t("auth.forgotPasswordPage.unavailable"),
     );
   } finally {
+    if (turnstileToken) {
+      turnstileRef.value?.reset();
+    }
     loading.value = false;
   }
 }
@@ -130,6 +150,11 @@ async function submit() {
               />
             </el-form-item>
 
+            <TurnstileWidget
+              ref="turnstileRef"
+              :action="TurnstileAction.accountRecovery"
+            />
+
             <p
               v-if="formError"
               class="forgot-password-error"
@@ -144,6 +169,7 @@ async function submit() {
               type="primary"
               class="submit-btn"
               :loading="loading"
+              :disabled="loading"
               data-testid="forgot-password-submit"
             >
               {{ t("auth.forgotPasswordPage.submit") }}
