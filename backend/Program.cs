@@ -76,6 +76,7 @@ void ConfigureServices(WebApplicationBuilder builder)
     }
 
     Log.Information("Version: {Version}", builderConfiguration["version"]);
+    Log.Information("{TurnstileStartup:l}", TurnstileSettings.StartupMessage(builderConfiguration));
 
     if (!isTesting)
     {
@@ -180,6 +181,10 @@ void ConfigureServices(WebApplicationBuilder builder)
     ForwardedHeadersSetup.Configure(services, builderConfiguration);
 
     services.AddHttpClient("GreenApi");
+    services.AddHttpClient(Backend.Services.Auth.TurnstileVerifier.HttpClientName, client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(10);
+    });
     services.AddHttpClient("Facebook", c =>
     {
         c.BaseAddress = new Uri(builderConfiguration["Facebook:BaseUrl"]!);

@@ -80,6 +80,19 @@ const emit = defineEmits<{
   telegram: [user: TelegramWidgetUser];
 }>();
 
+function emitRequest(name: "request-email" | "request-phone" | "request-code") {
+  if (props.loading) {
+    return;
+  }
+  if (name === "request-email") {
+    emit("request-email");
+  } else if (name === "request-phone") {
+    emit("request-phone");
+  } else {
+    emit("request-code");
+  }
+}
+
 const googleButtonEl = ref<HTMLElement>();
 defineExpose({
   get googleButtonEl() {
@@ -139,7 +152,7 @@ defineExpose({
           <ElForm
             :model="emailForm"
             :rules="emailRules"
-            @submit.prevent="emit('request-email')"
+            @submit.prevent="emitRequest('request-email')"
           >
             <ElFormItem :label="$t('voting.auth.email.label')" prop="email">
               <ElInput
@@ -154,6 +167,7 @@ defineExpose({
                 type="primary"
                 native-type="submit"
                 :loading="loading"
+                :disabled="loading"
                 size="large"
                 class="full-width-btn"
               >
@@ -180,7 +194,7 @@ defineExpose({
           <ElForm
             :model="phoneForm"
             :rules="phoneRules"
-            @submit.prevent="emit('request-phone')"
+            @submit.prevent="emitRequest('request-phone')"
           >
             <ElFormItem :label="$t('voting.auth.phone.label')" prop="phone">
               <ElInput
@@ -219,6 +233,7 @@ defineExpose({
                 type="primary"
                 native-type="submit"
                 :loading="loading"
+                :disabled="loading"
                 size="large"
                 class="full-width-btn"
               >
@@ -245,7 +260,7 @@ defineExpose({
           <ElForm
             :model="codeForm"
             :rules="codeRules"
-            @submit.prevent="emit('request-code')"
+            @submit.prevent="emitRequest('request-code')"
           >
             <ElFormItem :label="$t('voting.auth.code.label')" prop="code">
               <ElInput
@@ -259,6 +274,7 @@ defineExpose({
                 type="primary"
                 native-type="submit"
                 :loading="loading"
+                :disabled="loading"
                 size="large"
                 class="full-width-btn"
               >

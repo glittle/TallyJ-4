@@ -134,7 +134,19 @@ public enum SecurityEventType
     /// <summary>
     /// Elections belonging to a rejected owner were deleted.
     /// </summary>
-    OwnerElectionsDeleted
+    OwnerElectionsDeleted,
+
+    /// <summary>
+    /// An anonymous request was refused because the Turnstile token was missing or siteverify did not accept it.
+    /// No message was sent and no row was written for that request.
+    /// </summary>
+    TurnstileRejected,
+
+    /// <summary>
+    /// siteverify could not be reached and <c>Turnstile:FailOpenWhenUnreachable</c> allowed the request.
+    /// The token is not stored.
+    /// </summary>
+    TurnstileBypassed
 }
 
 /// <summary>

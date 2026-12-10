@@ -32,6 +32,7 @@ import type {
   AuthLoginRequest as LoginRequest,
   ConfigurationSignInCapabilitySet,
 } from "@/api/gen/configService/types.gen";
+import { turnstileHeaders } from "@/domain/turnstile";
 import type { TelegramLoginRequest } from "../types";
 
 export interface OfficerSignInCapabilities {
@@ -55,11 +56,17 @@ export interface VoterSignInCapabilities {
   directCode: boolean;
 }
 
+export interface TurnstileClientConfig {
+  enabled: boolean;
+  siteKey: string | null;
+}
+
 export interface SignInCapabilityResponse {
   officers: OfficerSignInCapabilities;
   voters: VoterSignInCapabilities;
   /** True when this host offers at least one voter login. */
   onlineVotingSupported?: boolean;
+  turnstile?: TurnstileClientConfig;
 }
 
 export interface AuthResponse {
@@ -115,14 +122,18 @@ export const authService = {
     return response.data as { valid: boolean };
   },
 
-  async register(data: {
-    email: string;
-    displayName: string;
-    password: string;
-    confirmPassword: string;
-  }): Promise<AuthResponse> {
+  async register(
+    data: {
+      email: string;
+      displayName: string;
+      password: string;
+      confirmPassword: string;
+    },
+    turnstileToken?: string,
+  ): Promise<AuthResponse> {
     const response = await postApiAuthRegisterAccount({
       body: data,
+      headers: turnstileHeaders(turnstileToken),
       throwOnError: true,
     });
     return response.data as AuthResponse;
@@ -160,15 +171,19 @@ export const authService = {
     return (body ?? {}) as OwnerRestriction;
   },
 
-  async registerWithInvite(data: {
-    token: string;
-    email: string;
-    displayName: string;
-    password: string;
-    confirmPassword: string;
-  }): Promise<AuthResponse> {
+  async registerWithInvite(
+    data: {
+      token: string;
+      email: string;
+      displayName: string;
+      password: string;
+      confirmPassword: string;
+    },
+    turnstileToken?: string,
+  ): Promise<AuthResponse> {
     const response = await postApiAuthRegisterWithInvite({
       body: data,
+      headers: turnstileHeaders(turnstileToken),
       throwOnError: true,
     });
     return response.data as AuthResponse;
@@ -179,8 +194,14 @@ export const authService = {
       throwOnError: true,
     });
     const data = response.data as ConfigurationSignInCapabilitySet;
+    const turnstileOn =
+      data.turnstile?.enabled === true && !!data.turnstile.siteKey;
     return {
       onlineVotingSupported: data.onlineVotingSupported === true,
+      turnstile: {
+        enabled: turnstileOn,
+        siteKey: turnstileOn ? (data.turnstile?.siteKey ?? null) : null,
+      },
       officers: {
         local: data.officers?.local === true,
         google: data.officers?.google === true,
@@ -223,9 +244,10 @@ export const authService = {
     return response.data as AuthResponse;
   },
 
-  async forgotPassword(email: string): Promise<void> {
+  async forgotPassword(email: string, turnstileToken?: string): Promise<void> {
     await postApiAuthForgotPassword({
       body: { email },
+      headers: turnstileHeaders(turnstileToken),
       throwOnError: true,
     });
   },
@@ -235,6 +257,7 @@ export const authService = {
     token: string,
     newPassword: string,
     confirmPassword: string,
+    turnstileToken?: string,
   ): Promise<void> {
     await postApiAuthResetPassword({
       body: {
@@ -243,6 +266,7 @@ export const authService = {
         newPassword,
         confirmPassword,
       },
+      headers: turnstileHeaders(turnstileToken),
       throwOnError: true,
     });
   },
@@ -366,9 +390,11 @@ export const authService = {
   async tellerLogin(
     electionGuid: string,
     accessCode: string,
+    turnstileToken?: string,
   ): Promise<{ electionGuid: string; electionName: string }> {
     const response = await postApiAuthTellerLogin({
       body: { electionGuid, accessCode },
+      headers: turnstileHeaders(turnstileToken),
       throwOnError: true,
     });
     return response.data as { electionGuid: string; electionName: string };

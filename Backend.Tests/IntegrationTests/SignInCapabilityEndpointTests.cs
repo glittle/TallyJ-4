@@ -34,6 +34,8 @@ public class SignInCapabilityEndpointTests : IClassFixture<SignInRestrictedFacto
         json.GetProperty("voters").GetProperty("emailCode").GetBoolean().Should().BeFalse();
         json.GetProperty("voters").GetProperty("google").GetBoolean().Should().BeTrue();
         json.GetProperty("voters").GetProperty("directCode").GetBoolean().Should().BeTrue();
+        json.GetProperty("turnstile").GetProperty("enabled").GetBoolean().Should().BeFalse();
+        json.GetProperty("turnstile").GetProperty("siteKey").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     [Fact]
