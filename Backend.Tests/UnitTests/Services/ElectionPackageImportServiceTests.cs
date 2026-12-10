@@ -1,5 +1,7 @@
 using System.Text;
+using Backend.Configuration;
 using Backend.DTOs.Elections;
+using Backend.Helpers;
 using Backend.Services;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -229,5 +231,85 @@ public class ElectionPackageImportServiceTests : ServiceTestBase
 
         var stored = await Context.Elections.SingleAsync(election => election.ElectionGuid == imported.Election.ElectionGuid);
         Assert.Equal("CA, US", stored.ExpectedPhoneRegions);
+    }
+
+    [Fact]
+    public async Task ImportElectionFromJsonAsync_HostDoesNotOfferOnlineVoting_TurnsItOffAndNotesTheLog()
+    {
+        var json = $$"""
+            {
+              "format": "TallyJ4",
+              "version": "4.0",
+              "exportedAt": "2026-01-01T00:00:00Z",
+              "election": {
+                "ElectionGuid": "{{Guid.NewGuid()}}",
+                "Name": "Online package",
+                "ElectionType": "Con",
+                "ElectionMode": "N",
+                "NumberToElect": 1,
+                "UseOnlineVoting": true
+              },
+              "locations": [],
+              "people": [],
+              "ballots": [],
+              "tellers": [],
+              "results": [],
+              "resultSummaries": [],
+              "resultTies": [],
+              "onlineVotingInfos": [],
+              "logs": []
+            }
+            """;
+
+        var service = new JsonElectionImportExportService(
+            Context,
+            _electionServiceMock.Object,
+            _signalRMock.Object,
+            onlineVotingHost: new UnsupportedHost());
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+
+        var imported = await service.ImportElectionFromJsonAsync(stream);
+
+        var stored = await Context.Elections.SingleAsync(election => election.ElectionGuid == imported.Election.ElectionGuid);
+        Assert.False(stored.UseOnlineVoting);
+        Assert.Contains(
+            Context.SecurityAuditLogs,
+            log => log.ElectionGuid == stored.ElectionGuid
+                && log.Details == OnlineVotingImport.HostDoesNotOfferNote);
+    }
+
+    [Fact]
+    public async Task ImportTallyJv3ElectionAsync_HostDoesNotOfferOnlineVoting_TurnsItOffAndNotesTheLog()
+    {
+        var xml = """
+            <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+            <TallyJ2 xmlns="urn:tallyj.bahai:v2" Exported="2026-01-01T00:00:00Z" Version="3.7.0">
+              <election ElectionGuid="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" Name="v3 online"
+                        ElectionType="Con" ElectionMode="N" NumberToElect="1" NumberExtra="0"
+                        OnlineWhenOpen="2026-01-01T00:00:00Z" />
+            </TallyJ2>
+            """;
+
+        var service = new TallyJv3ElectionImportService(
+            Context,
+            _electionServiceMock.Object,
+            _signalRMock.Object,
+            onlineVotingHost: new UnsupportedHost());
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+
+        var election = await service.ImportTallyJv3ElectionAsync(stream);
+
+        var stored = await Context.Elections.SingleAsync(item => item.ElectionGuid == election.ElectionGuid);
+        Assert.False(stored.UseOnlineVoting);
+        Assert.NotNull(stored.OnlineWhenOpen);
+        Assert.Contains(
+            Context.SecurityAuditLogs,
+            log => log.ElectionGuid == stored.ElectionGuid
+                && log.Details == OnlineVotingImport.HostDoesNotOfferNote);
+    }
+
+    private sealed class UnsupportedHost : IOnlineVotingHost
+    {
+        public bool Supported => false;
     }
 }

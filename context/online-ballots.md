@@ -383,7 +383,7 @@ v4 stores `OnlineSelectionProcess` as `A` (list), `B` (random / free text), or `
 **Status:** active  
 **Evidence:** confirmed (issue #419, Glen 2026-12-10; existing restriction rows from #371 slice 3)
 
-One host answer and one election answer. `SignInCapabilitySet.OnlineVotingSupported` is true when any voter login in the existing sign-in capabilities is on. The frontend reads that boolean. It does not OR the method list itself. `Election.UseOnlineVoting` is the setup switch, shown only when the host supports online voting. Every other screen hides online voting when the host is off, the switch is off, or `ElectionDto.OnlineVotingSuspended` is true.
+One host answer and one election answer. `SignInCapabilitySet.OnlineVotingSupported` is true when any voter login in the existing sign-in capabilities is on. The frontend reads that boolean. It does not OR the method list itself. A failed capabilities fetch is tried once more, and only the second failure is treated as unsupported. `Election.UseOnlineVoting` is the setup switch, shown only when the host supports online voting. New online voting is hidden when the host is off, the switch is off, or `ElectionDto.OnlineVotingSuspended` is true.
 
 `OnlineVotingSuspended` is the existing bit. A flagged voter-list upload, `SendsFrozen` on the election or an owner, or an owner restriction (no approved owner, and one owner explicitly restricted) sets it. A send cap does not. Setup keeps the switch visible and shows a short neutral note. The switch cannot be turned on while the bit is set. A super admin clears it on the existing review screens.
 
@@ -394,6 +394,27 @@ Routes refuse as well as the UI. Voter routes use `voting.auth.methodDisabled` w
 **Rejected alternative:** hide the setup switch with no explanation when the election is restricted. The owner needs to see that a site administrator has to clear it.
 
 **Rejected alternative:** treat a send cap as the restriction. Email and Google login still work when only the cap is hit.
+
+## Hiding online voting does not trap data
+
+**Status:** active  
+**Evidence:** confirmed (review of the host gate: the gate stops new online voting; ballots, reports, and an open window that are already there stay usable)
+
+The gate refuses a new online ballot and refuses turning the switch on or opening or extending the window. It does not refuse a save that leaves the window as it is, and it does not refuse closing the window. `OnlineVotingWindow.OpensOrExtends` is that check for both setup save and the window update.
+
+Pending online ballots (`Submitted` or `Processing`) stay acceptable. Accept-all and its summary still run when any are waiting, including on a restricted election and when the host does not offer online voting. A finalized election is still reported as finalized before that. An empty summary stays hidden.
+
+An open window on a hidden or restricted election still has a close control. Finalize does not close the window, so hiding the close control would leave no way to reach Finalized.
+
+Reports omit "Ballots (Online Only)", "Voted Online", the online rows and columns, and the reconciliation pending-online line only when online voting is hidden and there is no online data. A downloaded CSV does the same for an empty online count. Recorded method labels stay "Online" or "Kiosk". Online is not offered as a new choice.
+
+A JSON or v3 package that had online voting on is imported with `UseOnlineVoting` false when this host does not offer it. The import log records that the switch was turned off. Window dates on the package are left as imported. The note is skipped when the package already had the switch off.
+
+The create-election restriction check includes the owner freeze (`SendsFrozen`) as well as `blocksSends`.
+
+**Rejected alternative:** hide every online surface, including Accept-all and the close control, whenever the gate is on. That traps submitted ballots and an open window, because Finalize still refuses while the window is open.
+
+**Rejected alternative:** close the window automatically when the election becomes hidden. Finalize already does not close the window; the teller closes it.
 
 ## Related
 

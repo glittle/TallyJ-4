@@ -25,7 +25,6 @@ import { formatLocationLabel } from "@/utils/locationDisplay";
 import {
   getVotingMethodLabel as labelVotingMethod,
   parseFrontDeskCheckInMethods,
-  VOTING_METHOD_KIOSK,
 } from "@/utils/votingMethodLabels";
 import { sortRegistrationHistoryNewestFirst } from "@/utils/formatRegistrationHistory";
 import { Location, Search } from "@element-plus/icons-vue";
@@ -172,14 +171,12 @@ const checkInLocationGuid = computed(() =>
 const registrationTypes = computed(() =>
   parseFrontDeskCheckInMethods(currentElection.value?.votingMethods, {
     useCallInButton: currentElection.value?.useCallInButton,
-  })
-    .filter((value) => showOnlineVoting.value || value !== VOTING_METHOD_KIOSK)
-    .map((value, index) => ({
-      value,
-      label: labelVotingMethod(value, t),
-      key: String(index + 1),
-      isVotingMethod: true,
-    })),
+  }).map((value, index) => ({
+    value,
+    label: labelVotingMethod(value, t),
+    key: String(index + 1),
+    isVotingMethod: true,
+  })),
 );
 
 // Late-bound registration callbacks for SignalR (registration composable created after voters API)
@@ -673,7 +670,6 @@ onUnmounted(async () => {
             :get-voting-method-label="getVotingMethodLabel"
             :format-time="formatTime"
             :format-timeline="formatTimeline"
-            :show-online-voting="showOnlineVoting"
             @keydown="handleRegistrationKeydown"
             @unregister="handleUnregisterSelected"
             @close="closeRegistrationDialog"

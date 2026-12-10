@@ -721,6 +721,21 @@ public class PeopleServiceTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task GenerateKioskCodeAsync_OnlineVotingOff_StillMints()
+    {
+        var electionGuid = SeedElection(ElectionStage.GatheringBallots, votingMethods: "K");
+        var election = Context.Elections.Single(item => item.ElectionGuid == electionGuid);
+        election.UseOnlineVoting = false;
+        await Context.SaveChangesAsync();
+        var person = SeedPerson(electionGuid);
+
+        var code = await _service.GenerateKioskCodeAsync(person.PersonGuid);
+
+        Assert.False(string.IsNullOrWhiteSpace(code));
+        Assert.Equal(code, Context.People.Single().KioskCode);
+    }
+
+    [Fact]
     public async Task GenerateKioskCodeAsync_MintsCodeAndOpensFifteenMinuteWindow()
     {
         var electionGuid = SeedElection(ElectionStage.GatheringBallots, votingMethods: "K");

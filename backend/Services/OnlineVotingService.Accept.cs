@@ -19,10 +19,7 @@ public partial class OnlineVotingService
             .Where(e => e.ElectionGuid == electionGuid)
             .Select(e => new { e.UseOnlineVoting })
             .FirstOrDefaultAsync();
-        if (election == null
-            || !election.UseOnlineVoting
-            || !SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported
-            || await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, electionGuid))
+        if (election == null)
         {
             return null;
         }
@@ -43,7 +40,7 @@ public partial class OnlineVotingService
             .Select(p => p.PersonGuid)
             .ToHashSet();
 
-        return new AcceptAllOnlineBallotsSummaryDto
+        var summary = new AcceptAllOnlineBallotsSummaryDto
         {
             PendingCount = rows.Count(s =>
                 !votedAnotherWay.Contains(s.PersonGuid)
@@ -51,6 +48,15 @@ public partial class OnlineVotingService
                     || OnlineBallotStatus.IsProcessing(s.Status))),
             ProcessedCount = rows.Count(s => OnlineBallotStatus.IsProcessed(s.Status))
         };
+
+        // A hidden or restricted election still has to surface ballots that
+        // are already submitted. An empty summary stays hidden.
+        if (summary.PendingCount == 0 && await OnlineVotingIsUnavailableAsync(election.UseOnlineVoting, electionGuid))
+        {
+            return null;
+        }
+
+        return summary;
     }
 
     /// <inheritdoc/>
@@ -79,30 +85,18 @@ public partial class OnlineVotingService
             };
         }
 
-        if (!SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported)
+        var pending = await CountPendingAndAcceptedAsync(electionGuid);
+        if (pending.Pending == 0 && await OnlineVotingIsUnavailableAsync(election.UseOnlineVoting, electionGuid))
         {
+            var messageKey = !SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported
+                ? OnlineVotingUnavailableException.MessageKey
+                : !election.UseOnlineVoting
+                    ? OnlineVotingDisabledException.MessageKey
+                    : OnlineVotingSuspendedException.MessageKey;
             return new AcceptAllOnlineBallotsResultDto
             {
                 Success = false,
-                MessageKey = OnlineVotingUnavailableException.MessageKey
-            };
-        }
-
-        if (!election.UseOnlineVoting)
-        {
-            return new AcceptAllOnlineBallotsResultDto
-            {
-                Success = false,
-                MessageKey = OnlineVotingDisabledException.MessageKey
-            };
-        }
-
-        if (await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, electionGuid))
-        {
-            return new AcceptAllOnlineBallotsResultDto
-            {
-                Success = false,
-                MessageKey = OnlineVotingSuspendedException.MessageKey
+                MessageKey = messageKey
             };
         }
 
@@ -203,6 +197,26 @@ public partial class OnlineVotingService
         {
             _acceptLock.Exit(electionGuid);
         }
+    }
+
+    /// <summary>
+    /// Host off, the election switch off, or an existing restriction.
+    /// Pending ballots are still accepted; this only refuses a new run
+    /// when nothing is waiting.
+    /// </summary>
+    private async Task<bool> OnlineVotingIsUnavailableAsync(bool useOnlineVoting, Guid electionGuid)
+    {
+        if (!SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported)
+        {
+            return true;
+        }
+
+        if (!useOnlineVoting)
+        {
+            return true;
+        }
+
+        return await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, electionGuid);
     }
 
     private async Task<(int Pending, int Accepted)> CountPendingAndAcceptedAsync(Guid electionGuid)

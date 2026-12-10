@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { i18n } from "@/test/setup";
+import { primeOnlineVotingGateForTests } from "@/composables/useOnlineVotingGate";
+import { i18n, pinia } from "@/test/setup";
 import type { CountReconciliationReportDto } from "@/types";
 import ReconciliationReportPanel from "../ReconciliationReportPanel.vue";
 
@@ -33,7 +34,7 @@ function mountPanel(props: {
 }) {
   return mount(ReconciliationReportPanel, {
     props: { electionGuid: "election-1", ...props },
-    global: { plugins: [i18n], stubs },
+    global: { plugins: [i18n, pinia], stubs },
   });
 }
 
@@ -114,6 +115,26 @@ describe("ReconciliationReportPanel", () => {
     expect(
       wrapper.find("[data-testid='front-desk-mismatch-hint']").exists(),
     ).toBe(false);
+  });
+
+  it("hides a zero pending-online line when the host does not support online voting", () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    const wrapper = mountPanel({
+      report: report({ pendingOnlineCount: 0, mismatches: [] }),
+    });
+
+    const lines = wrapper.findAll(".desc-item").map((item) => item.text());
+    expect(lines.some((line) => line.startsWith("Pending online"))).toBe(false);
+  });
+
+  it("keeps a pending-online count when the host does not support online voting", () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    const wrapper = mountPanel({
+      report: report({ pendingOnlineCount: 2, mismatches: [] }),
+    });
+
+    expect(wrapper.text()).toContain("Pending online");
+    expect(wrapper.text()).toContain("2");
   });
 
   it("shows a skeleton while loading", () => {

@@ -175,10 +175,7 @@ const columns = computed<Column<FrontDeskVoterDto>[]>(() => {
               () => getVotingMethodLabel(rowData.votingMethod),
             )
           : null;
-        const onlineLabel =
-          props.showOnlineVoting === false
-            ? null
-            : onlineStatusLabel(rowData.onlineBallotStatus);
+        const onlineLabel = onlineStatusLabel(rowData.onlineBallotStatus);
         const onlineTag = onlineLabel
           ? h(
               ElTag,

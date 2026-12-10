@@ -3906,6 +3906,9 @@ export const Owners_OwnerRestrictionDtoSchema = {
         },
         blocksSends: {
             type: 'boolean'
+        },
+        sendsFrozen: {
+            type: 'boolean'
         }
     },
     additionalProperties: false

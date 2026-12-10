@@ -69,7 +69,7 @@
                 </div>
                 <div class="summary-text">
                   <div class="summary-value">
-                    {{ monitorInfo.computers.length }}
+                    {{ visibleComputers.length }}
                   </div>
                   <div class="summary-label">
                     {{ $t("monitoring.activeComputers") }}
@@ -86,7 +86,7 @@
                 </div>
                 <div class="summary-text">
                   <div class="summary-value">
-                    {{ monitorInfo.locations.length }}
+                    {{ visibleLocations.length }}
                   </div>
                   <div class="summary-label">
                     {{ $t("monitoring.locations") }}
@@ -109,13 +109,13 @@
           <p class="online-ballot-breakdown-note">
             {{
               $t(
-                showOnlineVotingFeatures
+                showOnlineMethodCount
                   ? "monitoring.ballotsByMethod.note"
                   : "monitoring.ballotsByMethod.noteInPerson",
               )
             }}
           </p>
-          <el-descriptions :column="showOnlineVotingFeatures ? 5 : 3" border>
+          <el-descriptions :column="showOnlineMethodCount ? 5 : 4" border>
             <el-descriptions-item
               :label="$t('monitoring.ballotsByMethod.inPerson')"
             >
@@ -138,7 +138,6 @@
               }}</span>
             </el-descriptions-item>
             <el-descriptions-item
-              v-if="showOnlineVotingFeatures"
               :label="$t('monitoring.ballotsByMethod.kiosk')"
             >
               <span data-testid="method-count-kiosk">{{
@@ -146,7 +145,7 @@
               }}</span>
             </el-descriptions-item>
             <el-descriptions-item
-              v-if="showOnlineVotingFeatures"
+              v-if="showOnlineMethodCount"
               :label="$t('monitoring.ballotsByMethod.online')"
             >
               <span data-testid="method-count-online">{{
@@ -173,7 +172,7 @@
           <template #header>
             <span>{{ $t("monitoring.computers") }}</span>
           </template>
-          <el-table :data="monitorInfo.computers" stripe style="width: 100%">
+          <el-table :data="visibleComputers" stripe style="width: 100%">
             <el-table-column
               prop="computerCode"
               :label="$t('monitoring.computerCode')"
@@ -222,7 +221,7 @@
           <template #header>
             <span>{{ $t("monitoring.locations") }}</span>
           </template>
-          <el-table :data="monitorInfo.locations" stripe style="width: 100%">
+          <el-table :data="visibleLocations" stripe style="width: 100%">
             <el-table-column
               prop="locationName"
               :label="$t('monitoring.location')"
@@ -276,14 +275,15 @@
         </el-card>
 
         <OnlineVotingMonitorPanel
-          v-if="showOnlineVotingFeatures"
-          :info="onlineVotingPanelInfo!"
+          v-if="showOnlinePanel && onlineVotingPanelInfo"
+          :info="onlineVotingPanelInfo"
           :close-countdown="closeCountdown"
           :close-line="closeSummary.closeLine"
           :close-remaining-clock="closeRemainingClock"
           :can-manage="canAcceptOnlineBallots"
           :accepting="accepting"
           :updating-window="updatingWindow"
+          :allow-window-open="showOnlineVotingFeatures"
           @accept-all="confirmAcceptAll"
           @schedule-close="scheduleCloseInMinutes(5)"
           @close-now="closeOnlineNow"
@@ -332,6 +332,7 @@ import {
   getOnlineVotingCloseCountdown,
   scheduleOnlineCloseAt,
 } from "@/utils/onlineVotingCloseCountdown";
+import { isEmptyOnlineMonitorRow } from "@/utils/monitorOnlineRows";
 import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
 import { buildOnlineWindowSummary } from "@/utils/onlineVotingWindowSummary";
 import {
@@ -436,6 +437,45 @@ const onlineVotingOn = computed(() => {
   }
   return monitorInfo.value?.onlineVotingInfo.onlineVotingEnabled === true;
 });
+
+const pendingOnlineBallots = computed(
+  () => monitorInfo.value?.onlineVotingInfo.pendingOnlineBallots ?? 0,
+);
+const showOnlineMethodCount = computed(
+  () =>
+    showOnlineVotingFeatures.value ||
+    (monitorInfo.value?.ballotsByMethod?.online ?? 0) > 0,
+);
+const showOnlinePanel = computed(
+  () =>
+    showOnlineVotingFeatures.value ||
+    pendingOnlineBallots.value > 0 ||
+    onlineVotingOn.value,
+);
+const visibleComputers = computed(() =>
+  (monitorInfo.value?.computers ?? []).filter(
+    (row) =>
+      !isEmptyOnlineMonitorRow({
+        hideOnline: !showOnlineVotingFeatures.value,
+        name: row.locationName,
+        computerCode: row.computerCode,
+        ballotCount: row.ballotCount,
+        onlineLabel: t("locations.typeOnline"),
+      }),
+  ),
+);
+const visibleLocations = computed(() =>
+  (monitorInfo.value?.locations ?? []).filter(
+    (row) =>
+      !isEmptyOnlineMonitorRow({
+        hideOnline: !showOnlineVotingFeatures.value,
+        name: row.locationName,
+        ballotCount: row.ballotCount,
+        voteCount: row.voteCount,
+        onlineLabel: t("locations.typeOnline"),
+      }),
+  ),
+);
 
 const onlineVotingPanelInfo = computed(() => {
   const info = monitorInfo.value?.onlineVotingInfo;

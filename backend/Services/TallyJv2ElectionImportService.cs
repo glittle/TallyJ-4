@@ -1,4 +1,5 @@
 using Backend;
+using Backend.Configuration;
 using Backend.Entities;
 using Backend.Enumerations;
 using Backend.Context;
@@ -21,17 +22,20 @@ public class TallyJv3ElectionImportService : ElectionImportExportBase
 
     private readonly ISignalRNotificationService _signalRNotificationService;
     private readonly IVoterContactReviewer? _voterContactReviewer;
+    private readonly IOnlineVotingHost? _onlineVotingHost;
     private Dictionary<Guid, int>? _importRowNumbers;
 
     public TallyJv3ElectionImportService(
         MainDbContext context,
         IElectionService electionService,
         ISignalRNotificationService signalRNotificationService,
-        IVoterContactReviewer? voterContactReviewer = null)
+        IVoterContactReviewer? voterContactReviewer = null,
+        IOnlineVotingHost? onlineVotingHost = null)
         : base(context, electionService)
     {
         _signalRNotificationService = signalRNotificationService;
         _voterContactReviewer = voterContactReviewer;
+        _onlineVotingHost = onlineVotingHost;
     }
 
     private Task ReportStatusAsync(Guid? userId, string message, bool isTemporary = false)
@@ -497,9 +501,26 @@ public class TallyJv3ElectionImportService : ElectionImportExportBase
             nsm.AddNamespace("t", "urn:tallyj.bahai:v2");
 
             var (election, guidMap) = CreateElectionFromXml(root, nsm);
+            var packageHadOnlineVoting = election.UseOnlineVoting;
             if (await OwnerAccountGate.BlocksOnlineVotingAsync(_context, userId))
             {
                 OwnerAccountGate.ClearOnlineVoting(election);
+            }
+
+            if (OnlineVotingImport.TurnOffWhenHostDoesNotOffer(
+                    election,
+                    _onlineVotingHost,
+                    packageHadOnlineVoting))
+            {
+                _context.SecurityAuditLogs.Add(new SecurityAuditLog
+                {
+                    ElectionGuid = election.ElectionGuid,
+                    Timestamp = DateTimeOffset.UtcNow,
+                    EventType = SecurityEventType.OperationalActivity,
+                    Severity = SecurityEventSeverity.Info,
+                    Details = OnlineVotingImport.HostDoesNotOfferNote
+                });
+                await ReportStatusAsync(userId, OnlineVotingImport.HostDoesNotOfferNote);
             }
 
             _context.Elections.Add(election);

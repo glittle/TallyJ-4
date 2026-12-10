@@ -734,6 +734,11 @@
     "s": "source",
     "w": "2026-09-23T17:47:03Z"
   },
+  "elections.form.useKioskHelpInPerson": {
+    "t": "For voters without email or phone. Tellers mint a short code from the person record; the voter types it at a shared kiosk.",
+    "s": "source",
+    "w": "2026-12-10T21:40:00Z"
+  },
   "elections.form.votingMethods": {
     "t": "Voting Methods",
     "s": "source",
@@ -744,10 +749,20 @@
     "s": "source",
     "w": "2026-11-13T13:40:00Z"
   },
+  "elections.form.votingMethodsHelpInPerson": {
+    "t": "Extra method codes, such as kiosk, imported, call-in, and custom. In person, dropped off, and mailed stay on.",
+    "s": "source",
+    "w": "2026-12-10T21:40:00Z"
+  },
   "elections.form.votingMethodsPlaceholder": {
     "t": "Extra codes, such as K or OL",
     "s": "source",
     "w": "2026-11-13T13:40:00Z"
+  },
+  "elections.form.votingMethodsPlaceholderInPerson": {
+    "t": "Extra codes, such as K",
+    "s": "source",
+    "w": "2026-12-10T21:40:00Z"
   },
   "elections.importCdnBallots": {
     "t": "Import CDN Ballots",

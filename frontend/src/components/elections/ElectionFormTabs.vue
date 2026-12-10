@@ -138,14 +138,13 @@ function tabLabel(tab: string, label: string) {
 const kioskEnabled = computed({
   get: () => electionSupportsKiosk(model.value.votingMethods),
   set: (enabled: boolean) => {
-    if (enabled && (votingRestricted.value || !hostOffersOnlineVoting.value)) {
-      return;
-    }
     model.value.votingMethods = setElectionKioskEnabled(
       model.value.votingMethods,
       enabled,
     );
-    if (enabled) {
+    // Kiosk login still uses the online window when this host offers it.
+    // A host that does not, or a restricted election, keeps kiosk on its own.
+    if (enabled && hostOffersOnlineVoting.value && !votingRestricted.value) {
       model.value.useOnlineVoting = true;
       if (!model.value.onlineSelectionProcess) {
         model.value.onlineSelectionProcess = "A";
@@ -355,17 +354,16 @@ const listModeBlocksOnlineSubmit = computed(() => {
         <el-switch v-model="model.useCallInButton" />
       </el-form-item>
 
-      <el-form-item
-        v-if="hostOffersOnlineVoting"
-        :label="$t('elections.form.useKiosk')"
-      >
-        <el-switch
-          v-model="kioskEnabled"
-          data-testid="election-kiosk-toggle"
-          :disabled="votingRestricted && !kioskEnabled"
-        />
+      <el-form-item :label="$t('elections.form.useKiosk')">
+        <el-switch v-model="kioskEnabled" data-testid="election-kiosk-toggle" />
         <template #help>
-          <span class="form-help">{{ $t("elections.form.useKioskHelp") }}</span>
+          <span class="form-help">{{
+            $t(
+              hostOffersOnlineVoting
+                ? "elections.form.useKioskHelp"
+                : "elections.form.useKioskHelpInPerson",
+            )
+          }}</span>
         </template>
       </el-form-item>
 
@@ -390,11 +388,21 @@ const listModeBlocksOnlineSubmit = computed(() => {
       >
         <el-input
           v-model="model.votingMethods"
-          :placeholder="$t('elections.form.votingMethodsPlaceholder')"
+          :placeholder="
+            $t(
+              hostOffersOnlineVoting
+                ? 'elections.form.votingMethodsPlaceholder'
+                : 'elections.form.votingMethodsPlaceholderInPerson',
+            )
+          "
         />
         <template #help>
           <span class="form-help">{{
-            $t("elections.form.votingMethodsHelp")
+            $t(
+              hostOffersOnlineVoting
+                ? "elections.form.votingMethodsHelp"
+                : "elections.form.votingMethodsHelpInPerson",
+            )
           }}</span>
         </template>
       </el-form-item>

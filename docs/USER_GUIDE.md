@@ -80,9 +80,11 @@ The dashboard is your home screen after logging in. It displays:
 
 The public landing page shows **Login to Vote** when this server offers a voter login. Election setup then has an **Online voting** tab. Turn **Use online voting** on for that election. Front Desk, Monitor, the people list, and the header chip show online voting only after that.
 
-When the server offers no voter login, those screens do not mention online voting. In-person voting is unchanged.
+When the server offers no voter login, those screens do not offer new online voting. In-person voting, including kiosk, is unchanged. Ballots already submitted, a recorded Online or Kiosk method, and an open window stay visible. Accept-all still runs while any online ballot is waiting, and Close now stays available until the window is closed. Reports leave out online-only entries when there is no online data.
 
-When a site administrator has restricted the election, the Online voting tab stays, with a note that online voting is restricted. The switch cannot be turned on until that restriction is cleared. The other screens treat online voting as unavailable.
+Saving the rest of setup, and closing the window, still works when online voting is hidden or restricted. Turning it on, or opening or extending the window, does not.
+
+When a site administrator has restricted the election, the Online voting tab stays, with a note that online voting is restricted. The switch cannot be turned on until that restriction is cleared. The other screens do not offer new online voting. An owner whose account sends are frozen is treated the same way when creating an election.
 
 ### Viewing Election Details
 

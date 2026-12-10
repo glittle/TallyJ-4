@@ -1193,6 +1193,7 @@ export type OwnersOwnerRestrictionDto = {
     nextRequestAt?: Date | null;
     canRequestReview?: boolean;
     blocksSends?: boolean;
+    sendsFrozen?: boolean;
 };
 
 export type OwnersOwnerReviewCountDto = {

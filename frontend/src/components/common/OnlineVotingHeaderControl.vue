@@ -4,6 +4,7 @@ import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { isFullTeller } from "@/domain/guestTellerAccess";
 import { useElectionStore } from "@/stores/electionStore";
 import { extractApiErrorMessage } from "@/utils/errorHandler";
+import { closeOnlineVotingNowAt } from "@/utils/onlineVotingCloseCountdown";
 import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
 import { paidChannelMessageKey } from "@/utils/paidChannelMessage";
 import { buildOnlineWindowSummary } from "@/utils/onlineVotingWindowSummary";
@@ -42,15 +43,6 @@ const election = computed(() => {
   return current;
 });
 
-/** Header chip only when setup has enabled online voting for this election. */
-const showControl = computed(
-  () =>
-    isFullTeller() &&
-    Boolean(electionGuid.value) &&
-    Boolean(election.value?.useOnlineVoting) &&
-    !onlineVotingGate.hidesOnlineVoting(election.value),
-);
-
 onMounted(() => {
   void onlineVotingGate.ensureLoaded();
 });
@@ -69,6 +61,20 @@ const form = reactive<{
 const isWindowOpen = computed(() =>
   isOnlineVotingOn(election.value, nowTick.value.toMillis()),
 );
+
+/** Header chip when online voting is offered, or a window is still open and must be closable. */
+const onlineHidden = computed(() =>
+  onlineVotingGate.hidesOnlineVoting(election.value),
+);
+const showControl = computed(
+  () =>
+    isFullTeller() &&
+    Boolean(electionGuid.value) &&
+    Boolean(election.value?.useOnlineVoting) &&
+    (!onlineHidden.value || isWindowOpen.value),
+);
+/** Hidden elections can close an open window. They cannot open or extend one. */
+const closeOnly = computed(() => onlineHidden.value && isWindowOpen.value);
 
 /** Drawer summary uses the same rule, with the setup flag already on. */
 const isFormWindowOpen = computed(() =>
@@ -188,6 +194,27 @@ function openDrawer() {
   drawerOpen.value = true;
 }
 
+async function closeWindowNow() {
+  const guid = electionGuid.value;
+  if (!guid || saving.value) {
+    return;
+  }
+  saving.value = true;
+  try {
+    await electionStore.updateOnlineVotingWindow(guid, {
+      onlineWhenOpen: election.value?.onlineWhenOpen
+        ? new Date(election.value.onlineWhenOpen).toISOString()
+        : null,
+      onlineWhenClose: closeOnlineVotingNowAt().toISOString(),
+      onlineCloseIsEstimate: false,
+    });
+  } catch (error: unknown) {
+    showErrorMessage(extractApiErrorMessage(error));
+  } finally {
+    saving.value = false;
+  }
+}
+
 async function saveDates() {
   saveResults.value = "";
 
@@ -237,7 +264,17 @@ async function saveDates() {
     <span class="header-status-label">
       {{ t("elections.onlineVoting") }}
     </span>
-    <el-button type="primary" size="small" @click="openDrawer">
+    <el-button
+      v-if="closeOnly"
+      type="primary"
+      size="small"
+      data-testid="close-online-voting-header"
+      :loading="saving"
+      @click="closeWindowNow"
+    >
+      {{ t("monitoring.onlineWindow.closeNow") }}
+    </el-button>
+    <el-button v-else type="primary" size="small" @click="openDrawer">
       {{ t("elections.setOnlineVotingWindow") }}
     </el-button>
 

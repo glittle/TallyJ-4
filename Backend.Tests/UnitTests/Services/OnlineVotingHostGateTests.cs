@@ -49,6 +49,96 @@ public class OnlineVotingHostGateTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task SavingTheName_SucceedsWhenTheWindowIsOpenAndTheElectionIsFrozen()
+    {
+        var electionGuid = Guid.NewGuid();
+        var open = DateTimeOffset.UtcNow.AddHours(-1);
+        var close = DateTimeOffset.UtcNow.AddHours(2);
+        Context.Elections.Add(new Election
+        {
+            ElectionGuid = electionGuid,
+            Name = "Frozen",
+            UseOnlineVoting = true,
+            OnlineWhenOpen = open,
+            OnlineWhenClose = close,
+            RowVersion = new byte[8]
+        });
+        Context.ElectionSendControls.Add(new ElectionSendControl
+        {
+            ElectionGuid = electionGuid,
+            SendsFrozen = true
+        });
+        await Context.SaveChangesAsync();
+
+        var service = CreateService(supported: false);
+        var updated = await service.UpdateElectionAsync(electionGuid, new UpdateElectionDto
+        {
+            Name = "Renamed",
+            UseOnlineVoting = true,
+            OnlineWhenOpen = open,
+            OnlineWhenClose = close
+        });
+
+        Assert.NotNull(updated);
+        Assert.Equal("Renamed", updated.Name);
+        Assert.Equal(open, updated.OnlineWhenOpen);
+    }
+
+    [Fact]
+    public async Task ClosingTheWindow_SucceedsWhenTheHostDoesNotSupportOnlineVoting()
+    {
+        var electionGuid = Guid.NewGuid();
+        Context.Elections.Add(new Election
+        {
+            ElectionGuid = electionGuid,
+            Name = "Open",
+            UseOnlineVoting = true,
+            OnlineWhenOpen = DateTimeOffset.UtcNow.AddHours(-1),
+            OnlineWhenClose = DateTimeOffset.UtcNow.AddHours(2),
+            RowVersion = new byte[8]
+        });
+        await Context.SaveChangesAsync();
+
+        var service = CreateService(supported: false);
+        var closedAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var updated = await service.UpdateOnlineVotingWindowAsync(
+            electionGuid,
+            new UpdateOnlineVotingWindowDto
+            {
+                OnlineWhenOpen = DateTimeOffset.UtcNow.AddHours(-1),
+                OnlineWhenClose = closedAt,
+                OnlineCloseIsEstimate = false
+            });
+
+        Assert.NotNull(updated);
+        Assert.Equal(closedAt, updated.OnlineWhenClose);
+    }
+
+    [Fact]
+    public async Task OpeningTheWindow_IsRefusedWhenTheHostDoesNotSupportOnlineVoting()
+    {
+        var electionGuid = Guid.NewGuid();
+        Context.Elections.Add(new Election
+        {
+            ElectionGuid = electionGuid,
+            Name = "Closed",
+            UseOnlineVoting = true,
+            RowVersion = new byte[8]
+        });
+        await Context.SaveChangesAsync();
+
+        var service = CreateService(supported: false);
+
+        await Assert.ThrowsAsync<OnlineVotingUnavailableException>(() =>
+            service.UpdateOnlineVotingWindowAsync(electionGuid, new UpdateOnlineVotingWindowDto
+            {
+                OnlineWhenOpen = DateTimeOffset.UtcNow.AddMinutes(-1),
+                OnlineWhenClose = DateTimeOffset.UtcNow.AddHours(1),
+                OnlineCloseIsEstimate = false
+            }));
+    }
+
+    [Fact]
     public async Task OpeningTheWindow_IsRefusedWhenTheElectionIsFrozen()
     {
         var electionGuid = Guid.NewGuid();

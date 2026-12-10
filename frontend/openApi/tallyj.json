@@ -13074,6 +13074,9 @@
           },
           "blocksSends": {
             "type": "boolean"
+          },
+          "sendsFrozen": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

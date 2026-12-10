@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using Backend.Configuration;
 using Backend.Context;
 using Backend.Entities;
 using Backend.Enumerations;
@@ -25,7 +24,6 @@ public class PeopleService : IPeopleService
     private readonly IHttpContextAccessor? _httpContextAccessor;
     private readonly IGreenApiWhatsAppClient? _greenApiWhatsAppClient;
     private readonly IVoterContactReviewer? _voterContactReviewer;
-    private readonly IOnlineVotingHost? _onlineVotingHost;
     private readonly Func<CancellationToken, Task> _delayBetweenProviderCalls;
 
     /// <summary>
@@ -49,8 +47,7 @@ public class PeopleService : IPeopleService
         IHttpContextAccessor? httpContextAccessor = null,
         IGreenApiWhatsAppClient? greenApiWhatsAppClient = null,
         Func<CancellationToken, Task>? delayBetweenProviderCalls = null,
-        IVoterContactReviewer? voterContactReviewer = null,
-        IOnlineVotingHost? onlineVotingHost = null)
+        IVoterContactReviewer? voterContactReviewer = null)
     {
         _context = context;
         _logger = logger;
@@ -58,7 +55,6 @@ public class PeopleService : IPeopleService
         _httpContextAccessor = httpContextAccessor;
         _greenApiWhatsAppClient = greenApiWhatsAppClient;
         _voterContactReviewer = voterContactReviewer;
-        _onlineVotingHost = onlineVotingHost;
         _delayBetweenProviderCalls = delayBetweenProviderCalls ?? DefaultDelayBetweenProviderCalls;
     }
 
@@ -561,29 +557,6 @@ public class PeopleService : IPeopleService
         if (!await ElectionSupportsKioskAsync(person.ElectionGuid))
         {
             throw new InvalidOperationException("This election does not support kiosk voting.");
-        }
-
-        if (_onlineVotingHost is { Supported: false })
-        {
-            throw new OnlineVotingUnavailableException();
-        }
-
-        if (_onlineVotingHost != null)
-        {
-            var usesOnlineVoting = await _context.Elections
-                .AsNoTracking()
-                .Where(election => election.ElectionGuid == person.ElectionGuid)
-                .Select(election => election.UseOnlineVoting)
-                .FirstOrDefaultAsync();
-            if (!usesOnlineVoting)
-            {
-                throw new OnlineVotingDisabledException();
-            }
-
-            if (await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, person.ElectionGuid))
-            {
-                throw new OnlineVotingSuspendedException();
-            }
         }
 
         var code = KioskCodeLifetime.HasLiveCode(person.KioskCode)

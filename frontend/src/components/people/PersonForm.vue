@@ -98,10 +98,8 @@ const onlineVotingGate = useOnlineVotingGate();
 const showOnlineVoting = computed(
   () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
 );
-const electionHasKiosk = computed(
-  () =>
-    showOnlineVoting.value &&
-    electionSupportsKiosk(electionStore.currentElection?.votingMethods),
+const electionHasKiosk = computed(() =>
+  electionSupportsKiosk(electionStore.currentElection?.votingMethods),
 );
 
 const isEditMode = computed(() => props.isEdit === true);

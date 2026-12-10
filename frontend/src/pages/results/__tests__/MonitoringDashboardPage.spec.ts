@@ -1,5 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { primeOnlineVotingGateForTests } from "@/composables/useOnlineVotingGate";
 import { i18n } from "@/test/setup";
 import MonitoringDashboardPage from "../MonitoringDashboardPage.vue";
 import type { MonitorInfoDto } from "@/types";
@@ -625,6 +626,62 @@ describe("MonitoringDashboardPage Accept all", () => {
     expect(mockShowError).toHaveBeenCalledWith(
       "Another Accept all is already running for this election.",
     );
+  });
+
+  it("keeps Accept all and the close control when the host does not support online voting", async () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    const wrapper = await mountPage();
+
+    expect(
+      wrapper.find("[data-testid='accept-all-online-ballots']").exists(),
+    ).toBe(true);
+    expect(wrapper.find("[data-testid='method-count-kiosk']").exists()).toBe(
+      true,
+    );
+    expect(wrapper.find("[data-testid='method-count-online']").exists()).toBe(
+      true,
+    );
+    expect(
+      wrapper.find("[data-testid='close-online-voting-now']").exists(),
+    ).toBe(true);
+    expect(
+      wrapper.find("[data-testid='open-online-voting-5-minutes']").exists(),
+    ).toBe(false);
+    expect(
+      wrapper.find("[data-testid='schedule-close-online-5-minutes']").exists(),
+    ).toBe(false);
+  });
+
+  it("hides an empty online panel when the host does not support online voting", async () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    mockMonitor.onlineVotingInfo.pendingOnlineBallots = 0;
+    mockMonitor.onlineVotingInfo.onlineVotingEnabled = false;
+    mockMonitor.ballotsByMethod = {
+      inPerson: 4,
+      mailed: 2,
+      droppedOff: 1,
+      kiosk: 1,
+      online: 0,
+    };
+    mockFetchMonitor.mockResolvedValue(copyMonitor());
+    const wrapper = await mountPage();
+
+    expect(
+      wrapper.find("[data-testid='accept-all-online-ballots']").exists(),
+    ).toBe(false);
+    expect(wrapper.find("[data-testid='method-count-online']").exists()).toBe(
+      false,
+    );
+    expect(wrapper.find("[data-testid='method-count-kiosk']").exists()).toBe(
+      true,
+    );
+    mockMonitor.ballotsByMethod = {
+      inPerson: 4,
+      mailed: 2,
+      droppedOff: 1,
+      kiosk: 1,
+      online: 3,
+    };
   });
 });
 

@@ -226,6 +226,46 @@ public class ReportServiceTests : ServiceTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetAvailableReports_HostUnsupportedAndNoOnlineData_OmitsOnlineReports()
+    {
+        await SeedElection(onlineWhenOpen: DateTime.UtcNow);
+        var reports = await UnsupportedHostService().GetAvailableReportsAsync(_electionGuid);
+
+        Assert.DoesNotContain(reports, r => r.Code == "BallotsOnline");
+        Assert.DoesNotContain(reports, r => r.Code == "VotersOnline");
+        Assert.Contains(reports, r => r.Code == "VoterEmails");
+    }
+
+    [Fact]
+    public async Task GetAvailableReports_HostUnsupportedWithOnlineData_KeepsOnlineReports()
+    {
+        await SeedElection(onlineWhenOpen: DateTime.UtcNow);
+        Context.OnlineVotingInfos.Add(new OnlineVotingInfo
+        {
+            ElectionGuid = _electionGuid,
+            PersonGuid = Guid.NewGuid(),
+            Status = "Submitted"
+        });
+        await Context.SaveChangesAsync();
+
+        var reports = await UnsupportedHostService().GetAvailableReportsAsync(_electionGuid);
+
+        Assert.Contains(reports, r => r.Code == "BallotsOnline");
+        Assert.Contains(reports, r => r.Code == "VotersOnline");
+    }
+
+    private ReportService UnsupportedHostService()
+    {
+        var localizer = new Mock<IStringLocalizer<ReportService>>();
+        return new ReportService(Context, localizer.Object, new UnsupportedOnlineHost());
+    }
+
+    private sealed class UnsupportedOnlineHost : Backend.Configuration.IOnlineVotingHost
+    {
+        public bool Supported => false;
+    }
+
+    [Fact]
     public async Task GetAvailableReports_ImportedEnabled_IncludesImportedReport()
     {
         await SeedElection(votingMethods: "P,IM");

@@ -784,22 +784,30 @@ public class ElectionService : IElectionService
             return null;
         }
 
-        if (_onlineVotingHost is { Supported: false })
-        {
-            throw new OnlineVotingUnavailableException();
-        }
-
-        if (!election.UseOnlineVoting)
-        {
-            throw new OnlineVotingDisabledException();
-        }
-
         var previousOpen = election.OnlineWhenOpen;
         var previousClose = election.OnlineWhenClose;
         var previousCloseIsEstimate = election.OnlineCloseIsEstimate;
 
-        if (OnlineVotingWindow.IsCurrentlyOpen(true, dto.OnlineWhenOpen, dto.OnlineWhenClose))
+        if (OnlineVotingWindow.OpensOrExtends(
+                election.UseOnlineVoting,
+                election.OnlineWhenOpen,
+                election.OnlineWhenClose,
+                election.UseOnlineVoting,
+                dto.OnlineWhenOpen,
+                dto.OnlineWhenClose,
+                openProvided: true,
+                closeProvided: true))
         {
+            if (_onlineVotingHost is { Supported: false })
+            {
+                throw new OnlineVotingUnavailableException();
+            }
+
+            if (!election.UseOnlineVoting)
+            {
+                throw new OnlineVotingDisabledException();
+            }
+
             await ThrowIfOnlineVotingBlockedAsync(electionGuid);
         }
 
@@ -1174,22 +1182,16 @@ public class ElectionService : IElectionService
 
     private async Task ThrowIfOpeningOnlineVotingWhileFlaggedAsync(Election election, UpdateElectionDto updateDto)
     {
-        var turningOn = updateDto.UseOnlineVoting == true && election.UseOnlineVoting != true;
-        var settingWindow = updateDto.OnlineWhenOpen != null || updateDto.OnlineWhenClose != null;
-        if (!turningOn && !settingWindow)
-        {
-            return;
-        }
-
-        var opening = turningOn;
-        if (!opening && settingWindow)
-        {
-            var open = updateDto.OnlineWhenOpen ?? election.OnlineWhenOpen;
-            var close = updateDto.OnlineWhenClose ?? election.OnlineWhenClose;
-            opening = OnlineVotingWindow.IsCurrentlyOpen(election.UseOnlineVoting, open, close);
-        }
-
-        if (!opening)
+        var requestedEnabled = updateDto.UseOnlineVoting ?? election.UseOnlineVoting;
+        if (!OnlineVotingWindow.OpensOrExtends(
+                election.UseOnlineVoting,
+                election.OnlineWhenOpen,
+                election.OnlineWhenClose,
+                requestedEnabled,
+                updateDto.OnlineWhenOpen,
+                updateDto.OnlineWhenClose,
+                updateDto.OnlineWhenOpen != null,
+                updateDto.OnlineWhenClose != null))
         {
             return;
         }

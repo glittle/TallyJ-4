@@ -82,6 +82,7 @@ export interface OwnerRestriction {
   nextRequestAt?: string | Date | null;
   canRequestReview?: boolean;
   blocksSends?: boolean;
+  sendsFrozen?: boolean;
 }
 
 export interface UserProfile {

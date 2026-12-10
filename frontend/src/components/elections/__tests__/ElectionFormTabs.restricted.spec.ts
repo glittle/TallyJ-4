@@ -65,5 +65,15 @@ describe("ElectionFormTabs restricted online voting", () => {
       .find((tab) => tab.text().includes("Online"));
     expect(onlineTab).toBeUndefined();
     expect(wrapper.text()).toContain("Expected phone countries");
+    expect(wrapper.find('[data-testid="election-kiosk-toggle"]').exists()).toBe(
+      true,
+    );
+    const placeholder = wrapper
+      .findAll("input")
+      .map((input) => input.attributes("placeholder"))
+      .find((value) => value?.startsWith("Extra codes"));
+    expect(placeholder).toBe("Extra codes, such as K");
+    expect(wrapper.text()).not.toContain("Also turns on online voting");
+    expect(wrapper.text()).not.toContain("such as kiosk, online");
   });
 });

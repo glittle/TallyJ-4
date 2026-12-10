@@ -782,9 +782,14 @@ public class OwnerReviewService : IOwnerReviewService
 
     private OwnerRestrictionDto ToDto(OwnerSendControl? row)
     {
-        if (row == null || string.IsNullOrEmpty(row.RestrictionStatus))
+        if (row == null)
         {
             return new OwnerRestrictionDto();
+        }
+
+        if (string.IsNullOrEmpty(row.RestrictionStatus))
+        {
+            return new OwnerRestrictionDto { SendsFrozen = row.SendsFrozen };
         }
 
         var blocks = OwnerRestrictionStatus.BlocksSends(row.RestrictionStatus);
@@ -811,7 +816,8 @@ public class OwnerReviewService : IOwnerReviewService
             ReviewRequestedAt = row.ReviewRequestedAt,
             NextRequestAt = next,
             CanRequestReview = canRequest,
-            BlocksSends = blocks
+            BlocksSends = blocks,
+            SendsFrozen = row.SendsFrozen
         };
     }
 

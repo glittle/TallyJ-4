@@ -26,14 +26,18 @@ export function primeOnlineVotingGateForTests(options: {
   pending = null;
 }
 
+function loadCapabilities() {
+  return authService.getSignInCapabilities();
+}
+
 export function useOnlineVotingGate() {
   async function ensureLoaded(): Promise<void> {
     if (loaded.value) {
       return;
     }
     if (!pending) {
-      pending = authService
-        .getSignInCapabilities()
+      pending = loadCapabilities()
+        .catch(() => loadCapabilities())
         .then((caps) => {
           supported.value = caps.onlineVotingSupported === true;
           loaded.value = true;

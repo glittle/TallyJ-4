@@ -141,7 +141,8 @@ onMounted(async () => {
   void ensureLoaded();
   try {
     const restriction = await authService.getOwnerRestriction();
-    ownerBlocksOnlineVoting.value = restriction.blocksSends === true;
+    ownerBlocksOnlineVoting.value =
+      restriction.blocksSends === true || restriction.sendsFrozen === true;
   } catch {
     ownerBlocksOnlineVoting.value = false;
   }
