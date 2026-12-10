@@ -29,6 +29,7 @@ public class ElectionService : IElectionService
     private readonly ISecurityAuditService? _securityAuditService;
     private readonly IPaidChannelStatusService? _paidChannelStatus;
     private readonly IVoterContactReviewer? _voterContactReviewer;
+    private readonly IOnlineVotingHost? _onlineVotingHost;
     private readonly int _minimumPasscodeLength;
 
     /// <summary>
@@ -43,7 +44,8 @@ public class ElectionService : IElectionService
         ISecurityAuditService? securityAuditService = null,
         IOptions<TellerLoginProtectionOptions>? tellerLoginProtection = null,
         IPaidChannelStatusService? paidChannelStatus = null,
-        IVoterContactReviewer? voterContactReviewer = null)
+        IVoterContactReviewer? voterContactReviewer = null,
+        IOnlineVotingHost? onlineVotingHost = null)
     {
         _context = context;
         _logger = logger;
@@ -53,6 +55,7 @@ public class ElectionService : IElectionService
         _securityAuditService = securityAuditService;
         _paidChannelStatus = paidChannelStatus;
         _voterContactReviewer = voterContactReviewer;
+        _onlineVotingHost = onlineVotingHost;
         _minimumPasscodeLength = tellerLoginProtection?.Value.ResolvedMinimumPasscodeLength
             ?? TellerLoginProtectionOptions.DefaultMinimumPasscodeLength;
     }
@@ -254,6 +257,11 @@ public class ElectionService : IElectionService
         election.ElectionGuid = Guid.NewGuid();
         election.ElectionStage = ElectionStage.SettingUp;
         election.RowVersion = new byte[8];
+        if (election.UseOnlineVoting && _onlineVotingHost is { Supported: false })
+        {
+            throw new OnlineVotingUnavailableException();
+        }
+
         if (election.UseOnlineVoting && await CurrentUserBlocksOnlineVotingAsync())
         {
             throw new OwnerRestrictedException();
@@ -776,22 +784,23 @@ public class ElectionService : IElectionService
             return null;
         }
 
+        if (_onlineVotingHost is { Supported: false })
+        {
+            throw new OnlineVotingUnavailableException();
+        }
+
+        if (!election.UseOnlineVoting)
+        {
+            throw new OnlineVotingDisabledException();
+        }
+
         var previousOpen = election.OnlineWhenOpen;
         var previousClose = election.OnlineWhenClose;
         var previousCloseIsEstimate = election.OnlineCloseIsEstimate;
 
-        if (election.UseOnlineVoting
-            && OnlineVotingWindow.IsCurrentlyOpen(true, dto.OnlineWhenOpen, dto.OnlineWhenClose))
+        if (OnlineVotingWindow.IsCurrentlyOpen(true, dto.OnlineWhenOpen, dto.OnlineWhenClose))
         {
-            if (await IsElectionFlaggedAsync(electionGuid))
-            {
-                throw new OnlineVotingSuspendedException();
-            }
-
-            if (await ElectionOwnersBlockOnlineVotingAsync(electionGuid))
-            {
-                throw new OwnerRestrictedException();
-            }
+            await ThrowIfOnlineVotingBlockedAsync(electionGuid);
         }
 
         election.OnlineWhenOpen = dto.OnlineWhenOpen;
@@ -1185,15 +1194,43 @@ public class ElectionService : IElectionService
             return;
         }
 
-        if (await IsElectionFlaggedAsync(election.ElectionGuid))
+        if (_onlineVotingHost is { Supported: false })
+        {
+            throw new OnlineVotingUnavailableException();
+        }
+
+        await ThrowIfOnlineVotingBlockedAsync(election.ElectionGuid);
+    }
+
+    /// <summary>
+    /// Flagged and frozen elections use the suspended phrase. An owner
+    /// restriction uses its own phrase. A send cap is not a block.
+    /// </summary>
+    private async Task ThrowIfOnlineVotingBlockedAsync(Guid electionGuid)
+    {
+        if (await IsElectionFlaggedAsync(electionGuid) || await IsElectionOrOwnerFrozenAsync(electionGuid))
         {
             throw new OnlineVotingSuspendedException();
         }
 
-        if (await ElectionOwnersBlockOnlineVotingAsync(election.ElectionGuid))
+        if (await ElectionOwnersBlockOnlineVotingAsync(electionGuid))
         {
             throw new OwnerRestrictedException();
         }
+    }
+
+    private async Task<bool> IsElectionOrOwnerFrozenAsync(Guid electionGuid)
+    {
+        var electionFrozen = await _context.ElectionSendControls
+            .AsNoTracking()
+            .AnyAsync(row => row.ElectionGuid == electionGuid && row.SendsFrozen);
+        if (electionFrozen)
+        {
+            return true;
+        }
+
+        var owners = await OwnerRestrictionQueries.LoadOwnersAsync(_context, electionGuid);
+        return owners.Exists(owner => owner.SendsFrozen);
     }
 
     private async Task<bool> CurrentUserBlocksOnlineVotingAsync()

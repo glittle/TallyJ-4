@@ -58,6 +58,8 @@ export interface VoterSignInCapabilities {
 export interface SignInCapabilityResponse {
   officers: OfficerSignInCapabilities;
   voters: VoterSignInCapabilities;
+  /** True when this host offers at least one voter login. */
+  onlineVotingSupported?: boolean;
 }
 
 export interface AuthResponse {
@@ -177,6 +179,7 @@ export const authService = {
     });
     const data = response.data as ConfigurationSignInCapabilitySet;
     return {
+      onlineVotingSupported: data.onlineVotingSupported === true,
       officers: {
         local: data.officers?.local === true,
         google: data.officers?.google === true,

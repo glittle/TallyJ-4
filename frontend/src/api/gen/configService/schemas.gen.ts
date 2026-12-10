@@ -1839,6 +1839,10 @@ export const Configuration_SignInCapabilitySetSchema = {
         },
         voters: {
             $ref: '#/components/schemas/Configuration_VoterSignInCapabilities'
+        },
+        onlineVotingSupported: {
+            type: 'boolean',
+            readOnly: true
         }
     },
     additionalProperties: false
@@ -1876,6 +1880,10 @@ export const Configuration_VoterSignInCapabilitiesSchema = {
         },
         directCode: {
             type: 'boolean'
+        },
+        supportsOnlineVoting: {
+            type: 'boolean',
+            readOnly: true
         }
     },
     additionalProperties: false
@@ -8630,7 +8638,44 @@ export const Configuration_SignInCapabilitySetWritableSchema = {
             $ref: '#/components/schemas/Configuration_OfficerSignInCapabilitiesWritable'
         },
         voters: {
-            $ref: '#/components/schemas/Configuration_VoterSignInCapabilities'
+            $ref: '#/components/schemas/Configuration_VoterSignInCapabilitiesWritable'
+        }
+    },
+    additionalProperties: false
+} as const;
+
+export const Configuration_VoterSignInCapabilitiesWritableSchema = {
+    type: 'object',
+    properties: {
+        google: {
+            type: 'boolean'
+        },
+        facebook: {
+            type: 'boolean'
+        },
+        kakao: {
+            type: 'boolean'
+        },
+        telegram: {
+            type: 'boolean'
+        },
+        emailCode: {
+            type: 'boolean'
+        },
+        phoneCode: {
+            type: 'boolean'
+        },
+        sms: {
+            type: 'boolean'
+        },
+        voice: {
+            type: 'boolean'
+        },
+        whatsApp: {
+            type: 'boolean'
+        },
+        directCode: {
+            type: 'boolean'
         }
     },
     additionalProperties: false

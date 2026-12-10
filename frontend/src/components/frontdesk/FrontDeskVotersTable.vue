@@ -25,30 +25,37 @@ import {
 import { computed, h, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-const props = defineProps<{
-  voters: FrontDeskVoterDto[];
-  loading: boolean;
-  tableHeight: number;
-  selectedIndex: number;
-  rowHighlightVersion: number;
-  highlightedPersonGuids: ReadonlySet<string>;
-  electionFlags: any[];
-  enableEnvelopeNumbers: boolean;
-  hasActiveTeller: boolean;
-  /** Shown when the filtered list matches nobody. */
-  emptyText?: string;
-  columnWidths: {
-    fullName: number;
-    method: number;
-    sms: number;
-    whatsApp: number;
-    bahaiId: number;
-    area: number;
-    flags: number;
-    time: number;
-    envNum: number;
-  };
-}>();
+const props = withDefaults(
+  defineProps<{
+    voters: FrontDeskVoterDto[];
+    loading: boolean;
+    tableHeight: number;
+    selectedIndex: number;
+    rowHighlightVersion: number;
+    highlightedPersonGuids: ReadonlySet<string>;
+    electionFlags: any[];
+    enableEnvelopeNumbers: boolean;
+    hasActiveTeller: boolean;
+    /** Shown when the filtered list matches nobody. */
+    emptyText?: string;
+    /** False hides SMS, WhatsApp, and the online-ballot status tag. */
+    showOnlineVoting?: boolean;
+    columnWidths: {
+      fullName: number;
+      method: number;
+      sms: number;
+      whatsApp: number;
+      bahaiId: number;
+      area: number;
+      flags: number;
+      time: number;
+      envNum: number;
+    };
+  }>(),
+  {
+    showOnlineVoting: true,
+  },
+);
 
 const emit = defineEmits<{
   rowClick: [voter: FrontDeskVoterDto];
@@ -168,7 +175,10 @@ const columns = computed<Column<FrontDeskVoterDto>[]>(() => {
               () => getVotingMethodLabel(rowData.votingMethod),
             )
           : null;
-        const onlineLabel = onlineStatusLabel(rowData.onlineBallotStatus);
+        const onlineLabel =
+          props.showOnlineVoting === false
+            ? null
+            : onlineStatusLabel(rowData.onlineBallotStatus);
         const onlineTag = onlineLabel
           ? h(
               ElTag,
@@ -190,46 +200,50 @@ const columns = computed<Column<FrontDeskVoterDto>[]>(() => {
         ]);
       },
     },
-    {
-      key: "sms",
-      title: t("frontDesk.table.sms"),
-      width: widths.sms,
-      cellRenderer: ({ rowData }) => {
-        const hint = phoneSmsListHint(rowData.phoneOnlineVoter);
-        if (hint === "none") {
-          return h("span", t("frontDesk.common.dash"));
-        }
-        return h(
-          ElTag,
+    ...(props.showOnlineVoting === false
+      ? []
+      : ([
           {
-            size: "small",
-            type: phoneSmsListTagType(hint),
-            class: `front-desk-sms-tag front-desk-sms-tag--${hint}`,
+            key: "sms",
+            title: t("frontDesk.table.sms"),
+            width: widths.sms,
+            cellRenderer: ({ rowData }: { rowData: FrontDeskVoterDto }) => {
+              const hint = phoneSmsListHint(rowData.phoneOnlineVoter);
+              if (hint === "none") {
+                return h("span", t("frontDesk.common.dash"));
+              }
+              return h(
+                ElTag,
+                {
+                  size: "small",
+                  type: phoneSmsListTagType(hint),
+                  class: `front-desk-sms-tag front-desk-sms-tag--${hint}`,
+                },
+                () => phoneSmsListLabel(rowData.phoneOnlineVoter, t),
+              );
+            },
           },
-          () => phoneSmsListLabel(rowData.phoneOnlineVoter, t),
-        );
-      },
-    },
-    {
-      key: "whatsApp",
-      title: t("frontDesk.table.whatsApp"),
-      width: widths.whatsApp,
-      cellRenderer: ({ rowData }) => {
-        const hint = phoneWhatsAppListHint(rowData.phoneOnlineVoter);
-        if (hint === "none") {
-          return h("span", t("frontDesk.common.dash"));
-        }
-        return h(
-          ElTag,
           {
-            size: "small",
-            type: phoneWhatsAppListTagType(hint),
-            class: `front-desk-whatsapp-tag front-desk-whatsapp-tag--${hint}`,
+            key: "whatsApp",
+            title: t("frontDesk.table.whatsApp"),
+            width: widths.whatsApp,
+            cellRenderer: ({ rowData }: { rowData: FrontDeskVoterDto }) => {
+              const hint = phoneWhatsAppListHint(rowData.phoneOnlineVoter);
+              if (hint === "none") {
+                return h("span", t("frontDesk.common.dash"));
+              }
+              return h(
+                ElTag,
+                {
+                  size: "small",
+                  type: phoneWhatsAppListTagType(hint),
+                  class: `front-desk-whatsapp-tag front-desk-whatsapp-tag--${hint}`,
+                },
+                () => phoneWhatsAppListLabel(rowData.phoneOnlineVoter, t),
+              );
+            },
           },
-          () => phoneWhatsAppListLabel(rowData.phoneOnlineVoter, t),
-        );
-      },
-    },
+        ] as Column<FrontDeskVoterDto>[])),
     {
       key: "bahaiId",
       dataKey: "bahaiId",

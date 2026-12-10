@@ -828,5 +828,15 @@
     "t": "Los códigos de elector y la votación en línea no están disponibles hasta que un administrador del sitio apruebe su cuenta. Puede enviar un código de prueba al correo de su cuenta. La votación presencial y la entrada de escrutadores siguen disponibles.",
     "s": "ai",
     "w": "2026-11-01T20:00:00Z"
+  },
+  "elections.form.onlineVotingRestrictedNote": {
+    "t": "La votación en línea está restringida para esta elección. Un administrador del sitio puede quitar la restricción. La votación en persona sigue disponible.",
+    "s": "ai",
+    "w": "2026-12-10T21:00:00Z"
+  },
+  "elections.onlineVotingUnavailable": {
+    "t": "Este servidor no ofrece votación en línea.",
+    "s": "ai",
+    "w": "2026-12-10T21:00:00Z"
   }
 }

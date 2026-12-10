@@ -11076,6 +11076,10 @@
           },
           "voters": {
             "$ref": "#/components/schemas/Configuration_VoterSignInCapabilities"
+          },
+          "onlineVotingSupported": {
+            "type": "boolean",
+            "readOnly": true
           }
         },
         "additionalProperties": false
@@ -11112,6 +11116,10 @@
           },
           "directCode": {
             "type": "boolean"
+          },
+          "supportsOnlineVoting": {
+            "type": "boolean",
+            "readOnly": true
           }
         },
         "additionalProperties": false

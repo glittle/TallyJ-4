@@ -1,3 +1,4 @@
+using Backend.Configuration;
 using Backend.Helpers;
 using Backend.Middleware;
 using Backend.Services;
@@ -11,6 +12,7 @@ public static class ProgramServiceRegistration
 {
     public static void RegisterApplicationServices(IServiceCollection services)
     {
+        services.AddSingleton<IOnlineVotingHost, OnlineVotingHost>();
         services.AddScoped<IElectionService, ElectionService>();
         services.AddScoped<IElectionAdminService, ElectionAdminService>();
         services.AddScoped<ILocationService, LocationService>();

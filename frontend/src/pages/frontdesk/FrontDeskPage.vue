@@ -6,6 +6,7 @@ import ActiveTellerSelector from "@/components/tellers/ActiveTellerSelector.vue"
 import { useFrontDeskRegistration } from "@/composables/useFrontDeskRegistration";
 import { useFrontDeskVoters } from "@/composables/useFrontDeskVoters";
 import { useNotifications } from "@/composables/useNotifications";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { useViewportTableHeight } from "@/composables/useViewportTableHeight";
 import { useElectionStore } from "@/stores/electionStore";
 import { useLocationStore } from "@/stores/locationStore";
@@ -24,6 +25,7 @@ import { formatLocationLabel } from "@/utils/locationDisplay";
 import {
   getVotingMethodLabel as labelVotingMethod,
   parseFrontDeskCheckInMethods,
+  VOTING_METHOD_KIOSK,
 } from "@/utils/votingMethodLabels";
 import { sortRegistrationHistoryNewestFirst } from "@/utils/formatRegistrationHistory";
 import { Location, Search } from "@element-plus/icons-vue";
@@ -35,6 +37,10 @@ const route = useRoute();
 const { t } = useI18n();
 const locationStore = useLocationStore();
 const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
+const showOnlineVoting = computed(
+  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
 const { showSuccessMessage, showErrorMessage } = useNotifications();
 
 const electionGuid = ref(route.params.id as string);
@@ -166,12 +172,14 @@ const checkInLocationGuid = computed(() =>
 const registrationTypes = computed(() =>
   parseFrontDeskCheckInMethods(currentElection.value?.votingMethods, {
     useCallInButton: currentElection.value?.useCallInButton,
-  }).map((value, index) => ({
-    value,
-    label: labelVotingMethod(value, t),
-    key: String(index + 1),
-    isVotingMethod: true,
-  })),
+  })
+    .filter((value) => showOnlineVoting.value || value !== VOTING_METHOD_KIOSK)
+    .map((value, index) => ({
+      value,
+      label: labelVotingMethod(value, t),
+      key: String(index + 1),
+      isVotingMethod: true,
+    })),
 );
 
 // Late-bound registration callbacks for SignalR (registration composable created after voters API)
@@ -483,6 +491,7 @@ watch(allVoters, () => {
 });
 
 onMounted(async () => {
+  void onlineVotingGate.ensureLoaded();
   window.addEventListener("keydown", handlePageKeydown);
   await loadData();
   await electionStore.fetchElectionById(electionGuid.value);
@@ -628,6 +637,7 @@ onUnmounted(async () => {
               :has-active-teller="hasActiveTeller"
               :empty-text="emptyListMessage"
               :column-widths="frontDeskTableColumnWidths"
+              :show-online-voting="showOnlineVoting"
               @row-click="handleRowClick"
               @open-envelope="openEnvelopeDialog"
             />
@@ -663,6 +673,7 @@ onUnmounted(async () => {
             :get-voting-method-label="getVotingMethodLabel"
             :format-time="formatTime"
             :format-timeline="formatTimeline"
+            :show-online-voting="showOnlineVoting"
             @keydown="handleRegistrationKeydown"
             @unregister="handleUnregisterSelected"
             @close="closeRegistrationDialog"

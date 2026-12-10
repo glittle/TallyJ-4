@@ -47,6 +47,12 @@ public class OnlineVotingController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<RequestCodeResponseDto>> RequestCode([FromBody] RequestCodeDto dto)
     {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
         var voters = SignInCapabilities.Evaluate(_configuration, _hostEnvironment).Voters;
         if (!SignInCapabilities.AllowsVoterRequest(voters, dto.VoterIdType, dto.DeliveryMethod))
         {
@@ -66,6 +72,12 @@ public class OnlineVotingController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<OnlineVoterAuthResponse>> VerifyCode([FromBody] VerifyCodeDto dto)
     {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
         var (success, error, response) = await _onlineVotingService.VerifyCodeAsync(dto);
         return CompleteVoterAuth(success, error, response);
     }
@@ -79,6 +91,12 @@ public class OnlineVotingController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<OnlineVoterAuthResponse>> GoogleAuth([FromBody] GoogleAuthForVoterDto dto)
     {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
         var (success, error, response) = await _onlineVotingService.AuthenticateVoterWithGoogleAsync(dto);
         return CompleteVoterAuth(success, error, response);
     }
@@ -92,6 +110,12 @@ public class OnlineVotingController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<OnlineVoterAuthResponse>> FacebookAuth([FromBody] FacebookAuthForVoterDto dto)
     {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
         var (success, error, response) = await _onlineVotingService.AuthenticateVoterWithFacebookAsync(dto);
         return CompleteVoterAuth(success, error, response);
     }
@@ -105,6 +129,12 @@ public class OnlineVotingController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<OnlineVoterAuthResponse>> KakaoAuth([FromBody] KakaoAuthForVoterDto dto)
     {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
         var (success, error, response) = await _onlineVotingService.AuthenticateVoterWithKakaoAsync(dto);
         return CompleteVoterAuth(success, error, response);
     }
@@ -118,6 +148,12 @@ public class OnlineVotingController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<OnlineVoterAuthResponse>> TelegramAuth([FromBody] TelegramAuthForVoterDto dto)
     {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
         var (success, error, response) = await _onlineVotingService.AuthenticateVoterWithTelegramAsync(dto);
         return CompleteVoterAuth(success, error, response);
     }
@@ -131,6 +167,12 @@ public class OnlineVotingController : ControllerBase
     [Authorize(Policy = "OnlineVoter")]
     public async Task<ActionResult<List<AvailableElectionDto>>> GetAvailableElections()
     {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
         var voterId = User.FindFirst("voterId")?.Value;
         if (string.IsNullOrWhiteSpace(voterId))
         {
@@ -149,6 +191,12 @@ public class OnlineVotingController : ControllerBase
     [Authorize(Policy = "OnlineVoter")]
     public ActionResult<OnlineVoterSessionDto> GetSession()
     {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
         var voterId = User.FindFirst("voterId")?.Value;
         if (string.IsNullOrWhiteSpace(voterId))
         {
@@ -183,6 +231,12 @@ public class OnlineVotingController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<OnlineElectionInfoDto>> GetElectionInfo(Guid electionGuid)
     {
+        var refused = await RefuseUnlessElectionOffersOnlineVoting(electionGuid);
+        if (refused != null)
+        {
+            return refused;
+        }
+
         var electionInfo = await _onlineVotingService.GetElectionInfoAsync(electionGuid);
 
         if (electionInfo == null)
@@ -202,6 +256,12 @@ public class OnlineVotingController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<List<OnlinePersonDto>>> GetPeople(Guid electionGuid)
     {
+        var refused = await RefuseUnlessElectionOffersOnlineVoting(electionGuid);
+        if (refused != null)
+        {
+            return refused;
+        }
+
         var people = await _onlineVotingService.GetPeopleAsync(electionGuid);
         return Ok(people);
     }
@@ -217,6 +277,12 @@ public class OnlineVotingController : ControllerBase
     [Authorize(Policy = "OnlineVoter")]
     public async Task<ActionResult<SubmitBallotResponseDto>> SubmitBallot(Guid electionGuid, [FromBody] SubmitOnlineBallotDto dto)
     {
+        var refused = await RefuseUnlessElectionOffersOnlineVoting(electionGuid);
+        if (refused != null)
+        {
+            return refused;
+        }
+
         if (!TryGetAuthenticatedVoterId(out var voterId))
         {
             return Unauthorized();
@@ -259,6 +325,12 @@ public class OnlineVotingController : ControllerBase
     [Authorize(Policy = "OnlineVoter")]
     public async Task<ActionResult<OnlineVoteStatusDto>> GetVoteStatus(Guid electionGuid, string voterId)
     {
+        var refused = await RefuseUnlessElectionOffersOnlineVoting(electionGuid);
+        if (refused != null)
+        {
+            return refused;
+        }
+
         if (!TryGetAuthenticatedVoterId(out var authenticatedVoterId))
         {
             return Unauthorized();
@@ -276,6 +348,40 @@ public class OnlineVotingController : ControllerBase
         }
 
         return Ok(status);
+    }
+
+    /// <summary>
+    /// 400 when this host has no voter login. Logout stays available so a
+    /// session cookie can still be cleared.
+    /// </summary>
+    private ActionResult? RefuseIfHostHasNoOnlineVoting()
+    {
+        if (SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported)
+        {
+            return null;
+        }
+
+        return BadRequest(new { error = SignInCapabilities.VoterDisabledKey });
+    }
+
+    /// <summary>
+    /// Host refusal, or 404 when this election does not use online voting or
+    /// a restriction has closed it. The body does not say which.
+    /// </summary>
+    private async Task<ActionResult?> RefuseUnlessElectionOffersOnlineVoting(Guid electionGuid)
+    {
+        var offline = RefuseIfHostHasNoOnlineVoting();
+        if (offline != null)
+        {
+            return offline;
+        }
+
+        if (!await _onlineVotingService.ElectionOffersOnlineVotingAsync(electionGuid))
+        {
+            return NotFound(new { error = "Election not found." });
+        }
+
+        return null;
     }
 
     /// <summary>

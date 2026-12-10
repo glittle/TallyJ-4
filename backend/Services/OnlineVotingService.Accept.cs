@@ -1,4 +1,5 @@
 using Backend;
+using Backend.Configuration;
 using Backend.DTOs.OnlineVoting;
 using Backend.Entities;
 using Backend.Enumerations;
@@ -13,8 +14,15 @@ public partial class OnlineVotingService
     /// <inheritdoc/>
     public async Task<AcceptAllOnlineBallotsSummaryDto?> GetAcceptAllSummaryAsync(Guid electionGuid)
     {
-        var exists = await _context.Elections.AnyAsync(e => e.ElectionGuid == electionGuid);
-        if (!exists)
+        var election = await _context.Elections
+            .AsNoTracking()
+            .Where(e => e.ElectionGuid == electionGuid)
+            .Select(e => new { e.UseOnlineVoting })
+            .FirstOrDefaultAsync();
+        if (election == null
+            || !election.UseOnlineVoting
+            || !SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported
+            || await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, electionGuid))
         {
             return null;
         }
@@ -59,6 +67,33 @@ public partial class OnlineVotingService
             {
                 Success = false,
                 MessageKey = "voting.submit.electionNotFound"
+            };
+        }
+
+        if (!SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported)
+        {
+            return new AcceptAllOnlineBallotsResultDto
+            {
+                Success = false,
+                MessageKey = OnlineVotingUnavailableException.MessageKey
+            };
+        }
+
+        if (!election.UseOnlineVoting)
+        {
+            return new AcceptAllOnlineBallotsResultDto
+            {
+                Success = false,
+                MessageKey = OnlineVotingDisabledException.MessageKey
+            };
+        }
+
+        if (await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, electionGuid))
+        {
+            return new AcceptAllOnlineBallotsResultDto
+            {
+                Success = false,
+                MessageKey = OnlineVotingSuspendedException.MessageKey
             };
         }
 

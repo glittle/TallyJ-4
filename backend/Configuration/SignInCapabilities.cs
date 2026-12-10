@@ -142,6 +142,12 @@ public sealed class SignInCapabilitySet
 {
     public OfficerSignInCapabilities Officers { get; init; } = new();
     public VoterSignInCapabilities Voters { get; init; } = new();
+
+    /// <summary>
+    /// True when this host offers at least one voter login. That is the
+    /// online-voting switch for every election. It is not a separate setting.
+    /// </summary>
+    public bool OnlineVotingSupported => Voters.SupportsOnlineVoting;
 }
 
 public sealed class OfficerSignInCapabilities
@@ -167,4 +173,10 @@ public sealed class VoterSignInCapabilities
     public bool Voice { get; init; }
     public bool WhatsApp { get; init; }
     public bool DirectCode { get; init; }
+
+    /// <summary>
+    /// A voter can sign in. Phone without a transport does not count.
+    /// </summary>
+    public bool SupportsOnlineVoting =>
+        Google || Facebook || Kakao || Telegram || EmailCode || Sms || Voice || WhatsApp || DirectCode;
 }

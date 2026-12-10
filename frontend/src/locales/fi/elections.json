@@ -828,5 +828,15 @@
     "t": "Äänestäjäkoodit ja verkkoäänestys eivät ole käytössä, ennen kuin sivuston ylläpitäjä hyväksyy tilisi. Voit lähettää testikoodin tilisi sähköpostiin. Läsnäoloäänestys ja kirjaus toimivat yhä.",
     "s": "ai",
     "w": "2026-11-01T20:00:00Z"
+  },
+  "elections.form.onlineVotingRestrictedNote": {
+    "t": "Verkkoäänestys on rajoitettu tässä vaalissa. Sivuston ylläpitäjä voi poistaa rajoituksen. Paikan päällä äänestäminen toimii edelleen.",
+    "s": "ai",
+    "w": "2026-12-10T21:00:00Z"
+  },
+  "elections.onlineVotingUnavailable": {
+    "t": "Tämä palvelin ei tarjoa verkkoäänestystä.",
+    "s": "ai",
+    "w": "2026-12-10T21:00:00Z"
   }
 }

@@ -11,23 +11,29 @@ import {
 import { Check, Close } from "@element-plus/icons-vue";
 import { nextTick, ref, watch } from "vue";
 
-const props = defineProps<{
-  voter: FrontDeskVoterDto;
-  registrationHistory: RegistrationHistoryEntryDto[];
-  registrationTypes: { value: string; label: string }[];
-  electionFlags: string[];
-  hasActiveTeller: boolean;
-  isElectionFinalized: boolean;
-  checkInInProgress: boolean;
-  pendingVotingMethod: string | null;
-  selectedButtonIndex: number;
-  getDialogButtonKey: (value: string) => string;
-  isDialogButtonKeyboardFocused: (value: string) => boolean;
-  hasFlag: (voter: FrontDeskVoterDto, flag: string) => boolean;
-  getVotingMethodLabel: (method?: string) => string;
-  formatTime: (time?: string) => string;
-  formatTimeline: (entry: RegistrationHistoryEntryDto) => string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    voter: FrontDeskVoterDto;
+    registrationHistory: RegistrationHistoryEntryDto[];
+    registrationTypes: { value: string; label: string }[];
+    electionFlags: string[];
+    hasActiveTeller: boolean;
+    isElectionFinalized: boolean;
+    checkInInProgress: boolean;
+    pendingVotingMethod: string | null;
+    selectedButtonIndex: number;
+    getDialogButtonKey: (value: string) => string;
+    isDialogButtonKeyboardFocused: (value: string) => boolean;
+    hasFlag: (voter: FrontDeskVoterDto, flag: string) => boolean;
+    getVotingMethodLabel: (method?: string) => string;
+    formatTime: (time?: string) => string;
+    formatTimeline: (entry: RegistrationHistoryEntryDto) => string;
+    showOnlineVoting?: boolean;
+  }>(),
+  {
+    showOnlineVoting: true,
+  },
+);
 
 const emit = defineEmits<{
   keydown: [event: KeyboardEvent];
@@ -98,30 +104,32 @@ defineExpose({
             {{ $t("frontDesk.dialog.area") }}
             {{ voter.area }}
           </span>
-          <el-tag
-            v-if="isPendingOnlineBallotStatus(voter.onlineBallotStatus)"
-            type="warning"
-            size="small"
-            class="voter-online-status"
-          >
-            {{ $t("frontDesk.onlineStatus.pending") }}
-          </el-tag>
-          <el-tag
-            v-else-if="isAcceptedOnlineBallotStatus(voter.onlineBallotStatus)"
-            type="success"
-            size="small"
-            class="voter-online-status"
-          >
-            {{ $t("frontDesk.onlineStatus.accepted") }}
-          </el-tag>
-          <el-tag
-            v-else-if="voter.onlineBallotStatus === 'Draft'"
-            type="info"
-            size="small"
-            class="voter-online-status"
-          >
-            {{ $t("frontDesk.onlineStatus.draft") }}
-          </el-tag>
+          <template v-if="showOnlineVoting !== false">
+            <el-tag
+              v-if="isPendingOnlineBallotStatus(voter.onlineBallotStatus)"
+              type="warning"
+              size="small"
+              class="voter-online-status"
+            >
+              {{ $t("frontDesk.onlineStatus.pending") }}
+            </el-tag>
+            <el-tag
+              v-else-if="isAcceptedOnlineBallotStatus(voter.onlineBallotStatus)"
+              type="success"
+              size="small"
+              class="voter-online-status"
+            >
+              {{ $t("frontDesk.onlineStatus.accepted") }}
+            </el-tag>
+            <el-tag
+              v-else-if="voter.onlineBallotStatus === 'Draft'"
+              type="info"
+              size="small"
+              class="voter-online-status"
+            >
+              {{ $t("frontDesk.onlineStatus.draft") }}
+            </el-tag>
+          </template>
         </div>
         <div class="registration-header-actions">
           <el-button

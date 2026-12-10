@@ -1433,5 +1433,15 @@
     "t": "You can send another test code later. Test codes are limited to one a minute and five a day.",
     "s": "source",
     "w": "2026-11-01T20:30:00Z"
+  },
+  "elections.form.onlineVotingRestrictedNote": {
+    "t": "Online voting is restricted for this election. A site administrator can clear the restriction. In-person voting still works.",
+    "s": "source",
+    "w": "2026-12-10T21:00:00Z"
+  },
+  "elections.onlineVotingUnavailable": {
+    "t": "This server does not offer online voting.",
+    "s": "source",
+    "w": "2026-12-10T21:00:00Z"
   }
 }

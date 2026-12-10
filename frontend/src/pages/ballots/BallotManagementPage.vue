@@ -5,6 +5,8 @@ import { useActiveTellers } from "@/composables/useActiveTellers";
 import { useApiErrorHandler } from "@/composables/useApiErrorHandler";
 import { useComputerCode } from "@/composables/useComputerCode";
 import { useNotifications } from "@/composables/useNotifications";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
+import { useElectionStore } from "@/stores/electionStore";
 import { useRequiredFieldFlash } from "@/composables/useRequiredFieldFlash";
 
 import type { ComputerDto } from "@/types/Computer";
@@ -49,6 +51,20 @@ const router = useRouter();
 const { t } = useI18n();
 const ballotStore = useBallotStore();
 const locationStore = useLocationStore();
+const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
+const showOnlineVoting = computed(
+  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
+const selectableLocations = computed(() => {
+  const locations = locationStore.sortedLocations;
+  if (showOnlineVoting.value) {
+    return locations;
+  }
+  return locations.filter(
+    (location) => !isOnlineLocationType(location.locationType),
+  );
+});
 const peopleStore = usePeopleStore();
 const { computerCode, refreshComputerCode } = useComputerCode();
 const { showSuccessMessage, showErrorMessage } = useNotifications();
@@ -235,6 +251,7 @@ function closeBallotDrawer() {
 }
 
 onMounted(async () => {
+  void onlineVotingGate.ensureLoaded();
   refreshComputerCode();
   selectedViewFilter.value = defaultBallotViewFilter(
     computerCode.value,
@@ -469,7 +486,7 @@ function handleLocationChange(locationGuid: string | null) {
               @update:model-value="handleLocationChange"
             >
               <el-option
-                v-for="location in locationStore.sortedLocations"
+                v-for="location in selectableLocations"
                 :key="location.locationGuid"
                 :label="formatLocationLabel($t, location)"
                 :value="location.locationGuid"
@@ -487,7 +504,7 @@ function handleLocationChange(locationGuid: string | null) {
         <div class="ballot-list-toolbar">
           <BallotViewFilterSelect
             v-model="selectedViewFilter"
-            :locations="locationStore.sortedLocations"
+            :locations="selectableLocations"
             :ballots="ballotStore.ballots"
             :computers-by-location="computersByLocation"
             :ensure-computer-code="computerCode"

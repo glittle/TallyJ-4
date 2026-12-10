@@ -1,3 +1,4 @@
+using Backend.Configuration;
 using Backend.DTOs.OnlineVoting;
 using Backend.Helpers;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,27 @@ namespace Backend.Services;
 
 public partial class OnlineVotingService
 {
+    /// <inheritdoc/>
+    public async Task<bool> ElectionOffersOnlineVotingAsync(Guid electionGuid)
+    {
+        if (!SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported)
+        {
+            return false;
+        }
+
+        var enabled = await _context.Elections
+            .AsNoTracking()
+            .Where(election => election.ElectionGuid == electionGuid)
+            .Select(election => (bool?)election.UseOnlineVoting)
+            .FirstOrDefaultAsync();
+        if (enabled != true)
+        {
+            return false;
+        }
+
+        return !await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, electionGuid);
+    }
+
     /// <inheritdoc/>
     public async Task<OnlineElectionInfoDto?> GetElectionInfoAsync(Guid electionGuid)
     {
@@ -84,13 +106,9 @@ public partial class OnlineVotingService
             var personGuids = personElections.Select(x => x.Person.PersonGuid).ToList();
             var electionGuids = personElections.Select(x => x.Election.ElectionGuid).ToList();
 
-            var flaggedElections = await _context.ElectionSendControls
-                .AsNoTracking()
-                .Where(row => electionGuids.Contains(row.ElectionGuid) && row.Flagged)
-                .Select(row => row.ElectionGuid)
-                .ToListAsync();
-            flaggedElections.AddRange(
-                await OwnerRestrictionQueries.RejectedOwnerElectionIdsAsync(_context, electionGuids));
+            var flaggedElections = await OwnerRestrictionQueries.OnlineVotingBlockedElectionIdsAsync(
+                _context,
+                electionGuids);
 
             var votingInfos = await _context.OnlineVotingInfos
                 .Where(ovi => personGuids.Contains(ovi.PersonGuid) && electionGuids.Contains(ovi.ElectionGuid))

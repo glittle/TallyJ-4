@@ -29,6 +29,12 @@ public interface IOnlineVotingService
     Task<OnlineElectionInfoDto?> GetElectionInfoAsync(Guid electionGuid);
 
     /// <summary>
+    /// True when this host offers a voter login and this election uses online
+    /// voting and is not flagged, frozen, or owner-restricted.
+    /// </summary>
+    Task<bool> ElectionOffersOnlineVotingAsync(Guid electionGuid);
+
+    /// <summary>
     /// Retrieves the list of people for an election.
     /// </summary>
     /// <param name="electionGuid">The unique identifier of the election.</param>

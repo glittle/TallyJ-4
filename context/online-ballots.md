@@ -378,6 +378,23 @@ v4 stores `OnlineSelectionProcess` as `A` (list), `B` (random / free text), or `
 
 **Rejected alternative:** keep v3's `L`/`R`/`B` letters. Existing v4 elections, seeders, and the voter UI already use `A`/`B`/`C`.
 
+## When online voting is offered
+
+**Status:** active  
+**Evidence:** confirmed (issue #419, Glen 2026-12-10; existing restriction rows from #371 slice 3)
+
+One host answer and one election answer. `SignInCapabilitySet.OnlineVotingSupported` is true when any voter login in the existing sign-in capabilities is on. The frontend reads that boolean. It does not OR the method list itself. `Election.UseOnlineVoting` is the setup switch, shown only when the host supports online voting. Every other screen hides online voting when the host is off, the switch is off, or `ElectionDto.OnlineVotingSuspended` is true.
+
+`OnlineVotingSuspended` is the existing bit. A flagged voter-list upload, `SendsFrozen` on the election or an owner, or an owner restriction (no approved owner, and one owner explicitly restricted) sets it. A send cap does not. Setup keeps the switch visible and shows a short neutral note. The switch cannot be turned on while the bit is set. A super admin clears it on the existing review screens.
+
+Routes refuse as well as the UI. Voter routes use `voting.auth.methodDisabled` when the host is off. Teller routes use `elections.onlineVotingUnavailable` or `elections.onlineVotingDisabled`. A restriction still uses `elections.onlineVotingSuspended` or the owner-restricted phrase. Logout stays available.
+
+**Rejected alternative:** a new server configuration key for “online voting”. The voter sign-in methods already say whether a voter can sign in.
+
+**Rejected alternative:** hide the setup switch with no explanation when the election is restricted. The owner needs to see that a site administrator has to clear it.
+
+**Rejected alternative:** treat a send cap as the restriction. Email and Google login still work when only the cap is hit.
+
 ## Related
 
 - Ballot validation

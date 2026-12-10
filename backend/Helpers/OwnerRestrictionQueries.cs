@@ -47,6 +47,92 @@ public static class OwnerRestrictionQueries
     }
 
     /// <summary>
+    /// True when online voting must stay closed: the voter list is flagged,
+    /// the election or an owner is frozen, or no owner is approved and one
+    /// explicitly restricts the account. Caps are not this block.
+    /// </summary>
+    public static async Task<bool> ElectionBlocksOnlineVotingAsync(
+        MainDbContext context,
+        Guid electionGuid,
+        CancellationToken cancellationToken = default)
+    {
+        var blocked = await OnlineVotingBlockedElectionIdsAsync(
+            context,
+            new[] { electionGuid },
+            cancellationToken);
+        return blocked.Count > 0;
+    }
+
+    /// <summary>
+    /// Elections in <paramref name="electionIds"/> that voters and tellers must
+    /// treat as online voting unavailable. Reuses the flagged, freeze, and
+    /// owner-restriction rows. It does not add a flag.
+    /// </summary>
+    public static async Task<List<Guid>> OnlineVotingBlockedElectionIdsAsync(
+        MainDbContext context,
+        IReadOnlyCollection<Guid> electionIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (electionIds.Count == 0)
+        {
+            return new List<Guid>();
+        }
+
+        var blocked = await context.ElectionSendControls
+            .AsNoTracking()
+            .Where(row =>
+                electionIds.Contains(row.ElectionGuid)
+                && (row.Flagged || row.SendsFrozen))
+            .Select(row => row.ElectionGuid)
+            .ToListAsync(cancellationToken);
+        var blockedIds = blocked.ToHashSet();
+
+        var links = await context.JoinElectionUsers
+            .AsNoTracking()
+            .Where(link =>
+                electionIds.Contains(link.ElectionGuid)
+                && (link.Role == "Owner" || link.Role == "Admin"))
+            .Select(link => new { link.ElectionGuid, link.UserId })
+            .ToListAsync(cancellationToken);
+        if (links.Count == 0)
+        {
+            return blockedIds.ToList();
+        }
+
+        var userIds = links.Select(link => link.UserId).Distinct().ToList();
+        var controls = await context.OwnerSendControls
+            .AsNoTracking()
+            .Where(row => userIds.Contains(row.UserId))
+            .Select(row => new OwnerTrust(
+                row.UserId,
+                row.RestrictionStatus,
+                row.PaidSendsApproved,
+                row.SendsFrozen))
+            .ToListAsync(cancellationToken);
+        var byUser = controls.ToDictionary(row => row.UserId);
+
+        foreach (var group in links.GroupBy(link => link.ElectionGuid))
+        {
+            if (blockedIds.Contains(group.Key))
+            {
+                continue;
+            }
+
+            var trusts = group
+                .Select(link => byUser.TryGetValue(link.UserId, out var row)
+                    ? row
+                    : new OwnerTrust(link.UserId, null, false, false))
+                .ToList();
+            if (trusts.Any(owner => owner.SendsFrozen) || ElectionIsOwnerRestricted(trusts))
+            {
+                blockedIds.Add(group.Key);
+            }
+        }
+
+        return blockedIds.ToList();
+    }
+
+    /// <summary>
     /// Loads every owner and admin. A join with no control row is not approved and is not an explicit restriction.
     /// </summary>
     public static async Task<List<OwnerTrust>> LoadOwnersAsync(

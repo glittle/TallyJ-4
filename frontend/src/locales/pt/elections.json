@@ -828,5 +828,15 @@
     "t": "Os códigos de eleitor e a votação online ficam indisponíveis até um administrador do sítio aprovar a sua conta. Pode enviar um código de teste para o e-mail da conta. A votação presencial e o lançamento pelos escrutinadores continuam disponíveis.",
     "s": "ai",
     "w": "2026-11-01T20:00:00Z"
+  },
+  "elections.form.onlineVotingRestrictedNote": {
+    "t": "A votação online está restrita nesta eleição. Um administrador do site pode remover a restrição. A votação presencial continua disponível.",
+    "s": "ai",
+    "w": "2026-12-10T21:00:00Z"
+  },
+  "elections.onlineVotingUnavailable": {
+    "t": "Este servidor não oferece votação online.",
+    "s": "ai",
+    "w": "2026-12-10T21:00:00Z"
   }
 }

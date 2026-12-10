@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useNotifications } from "@/composables/useNotifications";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { isFullTeller } from "@/domain/guestTellerAccess";
 import { useElectionStore } from "@/stores/electionStore";
 import { extractApiErrorMessage } from "@/utils/errorHandler";
@@ -7,13 +8,21 @@ import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
 import { paidChannelMessageKey } from "@/utils/paidChannelMessage";
 import { buildOnlineWindowSummary } from "@/utils/onlineVotingWindowSummary";
 import { DateTime } from "luxon";
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 const { t, locale } = useI18n();
 const route = useRoute();
 const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
 const { showErrorMessage } = useNotifications();
 const saveResults = ref("");
 
@@ -38,8 +47,13 @@ const showControl = computed(
   () =>
     isFullTeller() &&
     Boolean(electionGuid.value) &&
-    Boolean(election.value?.useOnlineVoting),
+    Boolean(election.value?.useOnlineVoting) &&
+    !onlineVotingGate.hidesOnlineVoting(election.value),
 );
+
+onMounted(() => {
+  void onlineVotingGate.ensureLoaded();
+});
 
 const form = reactive<{
   onlineWhenOpen: Date | null;

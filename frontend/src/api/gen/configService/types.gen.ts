@@ -566,6 +566,7 @@ export type ConfigurationOfficerSignInCapabilities = {
 export type ConfigurationSignInCapabilitySet = {
     officers?: ConfigurationOfficerSignInCapabilities;
     voters?: ConfigurationVoterSignInCapabilities;
+    readonly onlineVotingSupported?: boolean;
 };
 
 export type ConfigurationVoterSignInCapabilities = {
@@ -579,6 +580,7 @@ export type ConfigurationVoterSignInCapabilities = {
     voice?: boolean;
     whatsApp?: boolean;
     directCode?: boolean;
+    readonly supportsOnlineVoting?: boolean;
 };
 
 export type ControllersChooseLocationRequest = {
@@ -2506,7 +2508,20 @@ export type ConfigurationOfficerSignInCapabilitiesWritable = {
 
 export type ConfigurationSignInCapabilitySetWritable = {
     officers?: ConfigurationOfficerSignInCapabilitiesWritable;
-    voters?: ConfigurationVoterSignInCapabilities;
+    voters?: ConfigurationVoterSignInCapabilitiesWritable;
+};
+
+export type ConfigurationVoterSignInCapabilitiesWritable = {
+    google?: boolean;
+    facebook?: boolean;
+    kakao?: boolean;
+    telegram?: boolean;
+    emailCode?: boolean;
+    phoneCode?: boolean;
+    sms?: boolean;
+    voice?: boolean;
+    whatsApp?: boolean;
+    directCode?: boolean;
 };
 
 export type ElectionsElectionSummaryDtoWritable = {

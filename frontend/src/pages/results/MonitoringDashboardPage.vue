@@ -107,9 +107,15 @@
             <span>{{ $t("monitoring.ballotsByMethod.title") }}</span>
           </template>
           <p class="online-ballot-breakdown-note">
-            {{ $t("monitoring.ballotsByMethod.note") }}
+            {{
+              $t(
+                showOnlineVotingFeatures
+                  ? "monitoring.ballotsByMethod.note"
+                  : "monitoring.ballotsByMethod.noteInPerson",
+              )
+            }}
           </p>
-          <el-descriptions :column="5" border>
+          <el-descriptions :column="showOnlineVotingFeatures ? 5 : 3" border>
             <el-descriptions-item
               :label="$t('monitoring.ballotsByMethod.inPerson')"
             >
@@ -132,6 +138,7 @@
               }}</span>
             </el-descriptions-item>
             <el-descriptions-item
+              v-if="showOnlineVotingFeatures"
               :label="$t('monitoring.ballotsByMethod.kiosk')"
             >
               <span data-testid="method-count-kiosk">{{
@@ -139,6 +146,7 @@
               }}</span>
             </el-descriptions-item>
             <el-descriptions-item
+              v-if="showOnlineVotingFeatures"
               :label="$t('monitoring.ballotsByMethod.online')"
             >
               <span data-testid="method-count-online">{{
@@ -268,6 +276,7 @@
         </el-card>
 
         <OnlineVotingMonitorPanel
+          v-if="showOnlineVotingFeatures"
           :info="onlineVotingPanelInfo!"
           :close-countdown="closeCountdown"
           :close-line="closeSummary.closeLine"
@@ -306,6 +315,7 @@
 
 <script setup lang="ts">
 import OnlineVotingMonitorPanel from "@/components/results/OnlineVotingMonitorPanel.vue";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { useApiErrorHandler } from "@/composables/useApiErrorHandler";
 import { useNotifications } from "@/composables/useNotifications";
 import { isFullTeller } from "@/domain/guestTellerAccess";
@@ -342,6 +352,10 @@ import type { MonitorInfoDto } from "../../types";
 const route = useRoute();
 const resultStore = useResultStore();
 const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
+const showOnlineVotingFeatures = computed(
+  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
 const { handleApiError } = useApiErrorHandler();
 const { showSuccessMessage, showErrorMessage } = useNotifications();
 const { t, locale } = useI18n();
@@ -459,6 +473,7 @@ const closeRemainingClock = computed(() =>
 );
 
 onMounted(() => {
+  void onlineVotingGate.ensureLoaded();
   // The monitor GET must not wait on the election fetch. That wait left
   // loading false, so a slow or stuck fetch showed "No monitor data" until
   // Refresh, which calls the API on its own. A failed first GET is retried.

@@ -513,6 +513,8 @@ GROUP BY dbid;
 
 ### Feature Flags
 
+Online voting is not a separate flag. It follows the voter sign-in methods in [SIGN_IN_METHODS.md](SIGN_IN_METHODS.md). When every voter login is off, `GET /api/auth/sign-in-capabilities` returns `onlineVotingSupported: false` and the app hides online voting. A super admin clears a restricted election from the existing owner-review and flagged-list screens. That uses the same restriction rows as paid sends. It does not add a new flag.
+
 **Database Seeding:**
 ```json
 {

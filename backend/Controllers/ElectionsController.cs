@@ -163,6 +163,10 @@ public class ElectionsController : ControllerBase
         {
             return BadRequest(ApiResponse<ElectionDto>.ErrorResponse(ex.Message));
         }
+        catch (OnlineVotingUnavailableException ex)
+        {
+            return BadRequest(ApiResponse<ElectionDto>.ErrorResponse(ex.Message));
+        }
 
         return CreatedAtAction(
             nameof(GetElection),
@@ -273,6 +277,10 @@ public class ElectionsController : ControllerBase
         {
             return BadRequest(ApiResponse<ElectionDto>.ErrorResponse(ex.Message));
         }
+        catch (OnlineVotingUnavailableException ex)
+        {
+            return BadRequest(ApiResponse<ElectionDto>.ErrorResponse(ex.Message));
+        }
 
         if (election == null)
         {
@@ -367,6 +375,14 @@ public class ElectionsController : ControllerBase
             return BadRequest(ApiResponse<ElectionDto>.ErrorResponse(ex.Message));
         }
         catch (OwnerRestrictedException ex)
+        {
+            return BadRequest(ApiResponse<ElectionDto>.ErrorResponse(ex.Message));
+        }
+        catch (OnlineVotingUnavailableException ex)
+        {
+            return BadRequest(ApiResponse<ElectionDto>.ErrorResponse(ex.Message));
+        }
+        catch (OnlineVotingDisabledException ex)
         {
             return BadRequest(ApiResponse<ElectionDto>.ErrorResponse(ex.Message));
         }

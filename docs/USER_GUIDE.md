@@ -76,6 +76,14 @@ The dashboard is your home screen after logging in. It displays:
    - **Allow Ties**: Whether tie votes are permitted
 4. Click **Save**
 
+### Online voting
+
+The public landing page shows **Login to Vote** when this server offers a voter login. Election setup then has an **Online voting** tab. Turn **Use online voting** on for that election. Front Desk, Monitor, the people list, and the header chip show online voting only after that.
+
+When the server offers no voter login, those screens do not mention online voting. In-person voting is unchanged.
+
+When a site administrator has restricted the election, the Online voting tab stays, with a note that online voting is restricted. The switch cannot be turned on until that restriction is cleared. The other screens treat online voting as unavailable.
+
 ### Viewing Election Details
 
 1. Go to **Elections**
