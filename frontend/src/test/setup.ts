@@ -1,8 +1,14 @@
 import { createPinia } from "pinia";
 import { createRouter, createWebHistory } from "vue-router";
 import { createI18n } from "vue-i18n";
+import { beforeEach } from "vitest";
 import { createAppConfig, setAppConfig } from "../config/appConfig";
+import { primeOnlineVotingGateForTests } from "../composables/useOnlineVotingGate";
 import { isRichEntry, unwrapMessages } from "../locales/richEntries.js";
+
+beforeEach(() => {
+  primeOnlineVotingGateForTests({ loaded: true, supported: true });
+});
 
 setAppConfig(
   createAppConfig({

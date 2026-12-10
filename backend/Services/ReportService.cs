@@ -1,3 +1,4 @@
+using Backend.Configuration;
 using Backend.Context;
 using Backend.Entities;
 using Backend.Enumerations;
@@ -12,6 +13,7 @@ public partial class ReportService : IReportService
 {
     private readonly MainDbContext _context;
     private readonly IStringLocalizer<ReportService> _localizer;
+    private readonly IOnlineVotingHost? _onlineVotingHost;
 
     private static readonly Dictionary<string, string> VotingMethodNames = new()
     {
@@ -27,10 +29,14 @@ public partial class ReportService : IReportService
         [VotingMethodCodes.Custom3] = "Custom 3"
     };
 
-    public ReportService(MainDbContext context, IStringLocalizer<ReportService> localizer)
+    public ReportService(
+        MainDbContext context,
+        IStringLocalizer<ReportService> localizer,
+        IOnlineVotingHost? onlineVotingHost = null)
     {
         _context = context;
         _localizer = localizer;
+        _onlineVotingHost = onlineVotingHost;
     }
 
     private string FormatLocationName(string? storedName, string? locationTypeCode) =>
@@ -114,8 +120,16 @@ public partial class ReportService : IReportService
         var locations = await _context.Locations.Where(l => l.ElectionGuid == electionGuid).ToListAsync();
         var hasMultipleLocations = locations.Count > 1;
         // Catalog gate only: an open timestamp is stored. This is not
-        // OnlineVotingWindow and does not read UseOnlineVoting or the close.
+        // OnlineVotingWindow and does not read the close time.
+        // When the host, the switch, or a restriction hides online voting,
+        // those reports stay only if online ballots or online votes exist.
         var onlineEnabled = election.OnlineWhenOpen.HasValue;
+        var onlineHidden = _onlineVotingHost is { Supported: false }
+            || !election.UseOnlineVoting
+            || await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, electionGuid);
+        var showOnlineReports = onlineHidden
+            ? await HasOnlineVotingDataAsync(electionGuid)
+            : onlineEnabled;
         // Ballots (Imported Only) when a comma-separated token is exactly "IM"
         // (case-sensitive). The letter I inside a concatenated string, and
         // imported ballot rows, do not add this report. Voters by Area uses
@@ -133,7 +147,7 @@ public partial class ReportService : IReportService
             new() { Code = "Ballots", Name = "Ballots (All for Review)", Category = ballotReports },
         };
 
-        if (onlineEnabled)
+        if (showOnlineReports)
             reports.Add(new() { Code = "BallotsOnline", Name = "Ballots (Online Only)", Category = ballotReports });
 
         if (hasImported)
@@ -152,7 +166,7 @@ public partial class ReportService : IReportService
         reports.Add(new() { Code = "Voters", Name = "Participation", Category = voterReports });
         reports.Add(new() { Code = "Flags", Name = "Attendance Checklists", Category = voterReports });
 
-        if (onlineEnabled)
+        if (showOnlineReports)
             reports.Add(new() { Code = "VotersOnline", Name = "Voted Online", Category = voterReports });
 
         reports.Add(new() { Code = "VotersByArea", Name = "Eligible and Voted by Area", Category = voterReports });
@@ -170,5 +184,28 @@ public partial class ReportService : IReportService
             reports.Add(new() { Code = "VoterEmails", Name = "Email & Phone List", Category = voterReports });
 
         return reports;
+    }
+
+    /// <summary>
+    /// Submitted, accepted, or recorded online votes. Draft-only rows still
+    /// count: they are online data the teller may need to see.
+    /// </summary>
+    private async Task<bool> HasOnlineVotingDataAsync(Guid electionGuid)
+    {
+        if (await _context.OnlineVotingInfos.AnyAsync(row => row.ElectionGuid == electionGuid))
+        {
+            return true;
+        }
+
+        if (await _context.People.AnyAsync(person =>
+                person.ElectionGuid == electionGuid
+                && person.VotingMethod == VotingMethodCodes.Online))
+        {
+            return true;
+        }
+
+        return await _context.Ballots.AnyAsync(ballot =>
+            ballot.Location.ElectionGuid == electionGuid
+            && ballot.Location.LocationTypeCode == nameof(LocationType.Online));
     }
 }

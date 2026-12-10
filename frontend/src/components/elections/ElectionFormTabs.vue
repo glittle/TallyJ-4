@@ -5,7 +5,7 @@ import {
   setElectionKioskEnabled,
 } from "@/utils/votingMethodLabels";
 import { paidChannelMessageKey } from "@/utils/paidChannelMessage";
-import { computed, nextTick, ref, type Ref } from "vue";
+import { computed, nextTick, ref, watch, type Ref } from "vue";
 import type {
   CreateElectionDto,
   LinkedElectionOption,
@@ -16,21 +16,38 @@ const model = defineModel<CreateElectionDto | UpdateElectionDto>({
   required: true,
 });
 
-const props = defineProps<{
-  availableElections: LinkedElectionOption[];
-  formRef?: any;
-  ballotCount?: number;
-  /** When true (create flow), always open on the basic tab instead of the remembered one. */
-  forceBasicTab?: boolean;
-  paidChannelBlockReason?: string | null;
-  paidSendsUsed?: number;
-  paidSendAllowance?: number;
-  /**
-   * People who can receive votes. Null until that count is known.
-   * Used only to warn when List mode cannot fill every online slot.
-   */
-  eligibleReceiverCount?: number | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    availableElections: LinkedElectionOption[];
+    formRef?: any;
+    ballotCount?: number;
+    /** When true (create flow), always open on the basic tab instead of the remembered one. */
+    forceBasicTab?: boolean;
+    paidChannelBlockReason?: string | null;
+    paidSendsUsed?: number;
+    paidSendAllowance?: number;
+    /**
+     * People who can receive votes. Null until that count is known.
+     * Used only to warn when List mode cannot fill every online slot.
+     */
+    eligibleReceiverCount?: number | null;
+    /**
+     * False only after sign-in capabilities say this host has no voter login.
+     * Defaults to true so a caller that has not loaded the host yet still
+     * shows the online voting tab.
+     */
+    hostSupportsOnlineVoting?: boolean;
+    /** Flagged, frozen, or owner-restricted. The switch stays visible. */
+    onlineVotingSuspended?: boolean;
+  }>(),
+  {
+    hostSupportsOnlineVoting: true,
+    onlineVotingSuspended: false,
+  },
+);
+
+const hostOffersOnlineVoting = computed(() => props.hostSupportsOnlineVoting);
+const votingRestricted = computed(() => props.onlineVotingSuspended === true);
 
 const paidChannelKey = computed(() =>
   paidChannelMessageKey(props.paidChannelBlockReason),
@@ -54,7 +71,7 @@ const tabFields: Record<string, string[]> = {
     "showAsTest",
   ],
   rules: ["numberToElect", "numberExtra"],
-  "voting-methods": ["customMethods", "votingMethods"],
+  "voting-methods": ["customMethods", "votingMethods", "expectedPhoneRegions"],
   "online-voting": [
     "useOnlineVoting",
     "onlineSelectionProcess",
@@ -121,11 +138,15 @@ function tabLabel(tab: string, label: string) {
 const kioskEnabled = computed({
   get: () => electionSupportsKiosk(model.value.votingMethods),
   set: (enabled: boolean) => {
+    if (enabled && (votingRestricted.value || !hostOffersOnlineVoting.value)) {
+      return;
+    }
     model.value.votingMethods = setElectionKioskEnabled(
       model.value.votingMethods,
       enabled,
     );
-    if (enabled) {
+    // Kiosk login uses the same voter sign-in as online voting.
+    if (enabled && hostOffersOnlineVoting.value && !votingRestricted.value) {
       model.value.useOnlineVoting = true;
       if (!model.value.onlineSelectionProcess) {
         model.value.onlineSelectionProcess = "A";
@@ -135,10 +156,43 @@ const kioskEnabled = computed({
 });
 
 function onUseOnlineVotingChange(enabled: string | number | boolean) {
+  if (enabled && votingRestricted.value) {
+    model.value.useOnlineVoting = false;
+    return;
+  }
   if (enabled && !model.value.onlineSelectionProcess) {
     model.value.onlineSelectionProcess = "A";
   }
 }
+
+const onlineSwitchDisabled = computed(
+  () =>
+    props.paidChannelBlockReason === "owner-restricted" ||
+    (votingRestricted.value && model.value.useOnlineVoting !== true),
+);
+
+watch(
+  () =>
+    [
+      hostOffersOnlineVoting.value,
+      votingRestricted.value,
+      model.value.useOnlineVoting,
+      activeTab.value,
+    ] as const,
+  () => {
+    const onlineHidden = !hostOffersOnlineVoting.value;
+    const communicationHidden =
+      onlineHidden ||
+      votingRestricted.value ||
+      model.value.useOnlineVoting !== true;
+    if (onlineHidden && activeTab.value === "online-voting") {
+      activeTab.value = "basic";
+    }
+    if (communicationHidden && activeTab.value === "communication") {
+      activeTab.value = "basic";
+    }
+  },
+);
 
 /**
  * List mode is A, and a missing process is treated as A. B and C do not
@@ -303,9 +357,21 @@ const listModeBlocksOnlineSubmit = computed(() => {
       </el-form-item>
 
       <el-form-item :label="$t('elections.form.useKiosk')">
-        <el-switch v-model="kioskEnabled" data-testid="election-kiosk-toggle" />
+        <el-switch
+          v-model="kioskEnabled"
+          data-testid="election-kiosk-toggle"
+          :disabled="
+            (votingRestricted || !hostOffersOnlineVoting) && !kioskEnabled
+          "
+        />
         <template #help>
-          <span class="form-help">{{ $t("elections.form.useKioskHelp") }}</span>
+          <span class="form-help">{{
+            $t(
+              hostOffersOnlineVoting
+                ? "elections.form.useKioskHelp"
+                : "elections.form.useKioskHelpInPerson",
+            )
+          }}</span>
         </template>
       </el-form-item>
 
@@ -330,20 +396,59 @@ const listModeBlocksOnlineSubmit = computed(() => {
       >
         <el-input
           v-model="model.votingMethods"
-          :placeholder="$t('elections.form.votingMethodsPlaceholder')"
+          :placeholder="
+            $t(
+              hostOffersOnlineVoting
+                ? 'elections.form.votingMethodsPlaceholder'
+                : 'elections.form.votingMethodsPlaceholderInPerson',
+            )
+          "
         />
         <template #help>
           <span class="form-help">{{
-            $t("elections.form.votingMethodsHelp")
+            $t(
+              hostOffersOnlineVoting
+                ? "elections.form.votingMethodsHelp"
+                : "elections.form.votingMethodsHelpInPerson",
+            )
+          }}</span>
+        </template>
+      </el-form-item>
+
+      <el-form-item
+        v-if="!hostOffersOnlineVoting"
+        :label="$t('elections.form.expectedPhoneRegions')"
+        prop="expectedPhoneRegions"
+      >
+        <el-input
+          v-model="model.expectedPhoneRegions"
+          maxlength="80"
+          placeholder="CA, US"
+          @input="validateExpectedPhoneRegions"
+        />
+        <template #help>
+          <span class="form-help">{{
+            $t("elections.form.expectedPhoneRegionsHelp")
           }}</span>
         </template>
       </el-form-item>
     </el-tab-pane>
 
     <el-tab-pane
+      v-if="hostOffersOnlineVoting"
       :label="tabLabel('online-voting', $t('elections.tabs.onlineVoting'))"
       name="online-voting"
     >
+      <el-alert
+        v-if="votingRestricted"
+        class="online-voting-restricted"
+        data-testid="online-voting-restricted"
+        type="info"
+        :closable="false"
+        show-icon
+        :title="$t('elections.form.onlineVotingRestrictedNote')"
+      />
+
       <el-alert
         v-if="listModeBlocksOnlineSubmit"
         class="online-list-shortfall"
@@ -393,7 +498,7 @@ const listModeBlocksOnlineSubmit = computed(() => {
       <el-form-item :label="$t('elections.form.useOnlineVoting')">
         <el-switch
           v-model="model.useOnlineVoting"
-          :disabled="paidChannelBlockReason === 'owner-restricted'"
+          :disabled="onlineSwitchDisabled"
           @change="onUseOnlineVotingChange"
         />
         <template #help>
@@ -441,6 +546,9 @@ const listModeBlocksOnlineSubmit = computed(() => {
     </el-tab-pane>
 
     <el-tab-pane
+      v-if="
+        hostOffersOnlineVoting && model.useOnlineVoting && !votingRestricted
+      "
       :label="tabLabel('communication', $t('elections.tabs.communication'))"
       name="communication"
     >

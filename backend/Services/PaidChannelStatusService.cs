@@ -140,7 +140,7 @@ public class PaidChannelStatusService : IPaidChannelStatusService
 
         if (control?.SendsFrozen == true || owners.Exists(row => row.SendsFrozen))
         {
-            return new PaidChannelSnapshot(paidSendsUsed, allowance, onlineVotingSuspended, PaidChannelStatus.Frozen);
+            return new PaidChannelSnapshot(paidSendsUsed, allowance, true, PaidChannelStatus.Frozen);
         }
 
         var approvedIds = trusts

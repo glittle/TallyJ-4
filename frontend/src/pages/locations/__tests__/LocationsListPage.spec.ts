@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
+import { primeOnlineVotingGateForTests } from "@/composables/useOnlineVotingGate";
+import { useElectionStore } from "@/stores/electionStore";
 import type { LocationDto } from "@/types";
 import LocationsListPage from "../LocationsListPage.vue";
 
@@ -119,21 +121,15 @@ const ElTableColumnStub = defineComponent({
   },
 });
 
-describe("LocationsListPage", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    mockFetchLocations.mockReset().mockResolvedValue(undefined);
-  });
-
-  it("marks reserved Online and Imported rows by type, not by name", async () => {
-    const wrapper = mount(LocationsListPage, {
-      global: {
-        plugins: [i18n],
-        stubs: {
-          ElCard: { template: "<div><slot name='header' /><slot /></div>" },
-          ElTable: {
-            props: ["data", "rowClassName"],
-            template: `
+function mountPage() {
+  return mount(LocationsListPage, {
+    global: {
+      plugins: [i18n],
+      stubs: {
+        ElCard: { template: "<div><slot name='header' /><slot /></div>" },
+        ElTable: {
+          props: ["data", "rowClassName"],
+          template: `
               <div class="el-table">
                 <div
                   v-for="row in data"
@@ -145,21 +141,74 @@ describe("LocationsListPage", () => {
                 <slot />
               </div>
             `,
-          },
-          ElTableColumn: ElTableColumnStub,
-          ElButton: {
-            template:
-              '<button type="button" @click="$emit(\'click\')"><slot /></button>',
-          },
-          ElTag: {
-            template: '<span class="el-tag"><slot /></span>',
-          },
-          ElIcon: true,
-          ElDrawer: true,
-          ElPagination: true,
         },
+        ElTableColumn: ElTableColumnStub,
+        ElButton: {
+          template:
+            '<button type="button" @click="$emit(\'click\')"><slot /></button>',
+        },
+        ElTag: {
+          template: '<span class="el-tag"><slot /></span>',
+        },
+        ElIcon: true,
+        ElDrawer: true,
+        ElPagination: true,
       },
-    });
+    },
+  });
+}
+
+describe("LocationsListPage", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mockFetchLocations.mockReset().mockResolvedValue(undefined);
+    const online = mockLocations.find(
+      (location) => location.locationGuid === "loc-true-online",
+    );
+    if (online) {
+      online.ballotsCollected = undefined;
+    }
+    primeOnlineVotingGateForTests({ loaded: true, supported: true });
+  });
+
+  it("keeps an Online location that already has ballots when online voting is off", async () => {
+    const online = mockLocations.find(
+      (location) => location.locationGuid === "loc-true-online",
+    );
+    online!.ballotsCollected = 2;
+    useElectionStore().currentElection = {
+      electionGuid: "elec-1",
+      useOnlineVoting: false,
+    } as never;
+
+    const wrapper = mountPage();
+    await flushPromises();
+
+    const rows = wrapper
+      .findAll(".location-row")
+      .map((row) => row.attributes("data-location-guid"));
+    expect(rows).toContain("loc-true-online");
+    expect(rows).toContain("loc-hall");
+  });
+
+  it("hides an empty Online location when online voting is off", async () => {
+    useElectionStore().currentElection = {
+      electionGuid: "elec-1",
+      useOnlineVoting: false,
+    } as never;
+
+    const wrapper = mountPage();
+    await flushPromises();
+
+    const rows = wrapper
+      .findAll(".location-row")
+      .map((row) => row.attributes("data-location-guid"));
+    expect(rows).not.toContain("loc-true-online");
+    expect(rows).toContain("loc-hall");
+  });
+
+  it("marks reserved Online and Imported rows by type, not by name", async () => {
+    const wrapper = mountPage();
     await flushPromises();
 
     expect(mockFetchLocations).toHaveBeenCalledWith("elec-1", 1, 50);

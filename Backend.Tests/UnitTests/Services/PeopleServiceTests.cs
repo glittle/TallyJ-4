@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Moq;
+using Backend.Configuration;
 using Backend.Entities;
 using Backend.DTOs.People;
 using Backend.Services;
@@ -718,6 +721,78 @@ public class PeopleServiceTests : ServiceTestBase
         Assert.Null(details.KioskCodeExpiresAt);
         Assert.True(string.IsNullOrWhiteSpace(Context.People.Single().KioskCode));
         Assert.True(details.CanDelete);
+    }
+
+    [Fact]
+    public async Task GenerateKioskCodeAsync_OnlineVotingOff_StillMints()
+    {
+        var electionGuid = SeedElection(ElectionStage.GatheringBallots, votingMethods: "K");
+        var election = Context.Elections.Single(item => item.ElectionGuid == electionGuid);
+        election.UseOnlineVoting = false;
+        await Context.SaveChangesAsync();
+        var person = SeedPerson(electionGuid);
+
+        var code = await _service.GenerateKioskCodeAsync(person.PersonGuid);
+
+        Assert.False(string.IsNullOrWhiteSpace(code));
+        Assert.Equal(code, Context.People.Single().KioskCode);
+    }
+
+    [Fact]
+    public async Task GenerateKioskCodeAsync_HostDoesNotOfferOnlineVoting_Refuses()
+    {
+        var electionGuid = SeedElection(ElectionStage.GatheringBallots, votingMethods: "K");
+        var person = SeedPerson(electionGuid);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["SignIn:Voters:Google"] = "false",
+                ["SignIn:Voters:Facebook"] = "false",
+                ["SignIn:Voters:Kakao"] = "false",
+                ["SignIn:Voters:Telegram"] = "false",
+                ["SignIn:Voters:EmailCode"] = "false",
+                ["SignIn:Voters:PhoneCode"] = "false",
+                ["SignIn:Voters:Sms"] = "false",
+                ["SignIn:Voters:Voice"] = "false",
+                ["SignIn:Voters:WhatsApp"] = "false",
+                ["SignIn:Voters:DirectCode"] = "false"
+            })
+            .Build();
+        var environment = new Mock<IHostEnvironment>();
+        environment.Setup(e => e.EnvironmentName).Returns("Testing");
+        var host = new OnlineVotingHost(configuration, environment.Object);
+        Assert.False(host.Supported);
+
+        var service = new PeopleService(
+            Context,
+            _loggerMock.Object,
+            _signalRMock.Object,
+            onlineVotingHost: host);
+
+        var ex = await Assert.ThrowsAsync<OnlineVotingUnavailableException>(
+            () => service.GenerateKioskCodeAsync(person.PersonGuid));
+
+        Assert.Equal(OnlineVotingUnavailableException.MessageKey, ex.Message);
+        Assert.True(string.IsNullOrWhiteSpace(Context.People.Single().KioskCode));
+    }
+
+    [Fact]
+    public async Task GenerateKioskCodeAsync_FlaggedElection_Refuses()
+    {
+        var electionGuid = SeedElection(ElectionStage.GatheringBallots, votingMethods: "K");
+        Context.ElectionSendControls.Add(new ElectionSendControl
+        {
+            ElectionGuid = electionGuid,
+            Flagged = true
+        });
+        await Context.SaveChangesAsync();
+        var person = SeedPerson(electionGuid);
+
+        var ex = await Assert.ThrowsAsync<OnlineVotingSuspendedException>(
+            () => _service.GenerateKioskCodeAsync(person.PersonGuid));
+
+        Assert.Equal(OnlineVotingSuspendedException.MessageKey, ex.Message);
+        Assert.True(string.IsNullOrWhiteSpace(Context.People.Single().KioskCode));
     }
 
     [Fact]

@@ -163,6 +163,73 @@ public class SignInCapabilitiesTests
         Assert.True(set.Officers.Google);
         Assert.True(set.Voters.Sms);
         Assert.False(set.Officers.Telegram);
+        Assert.True(set.OnlineVotingSupported);
+    }
+
+    [Fact]
+    public void OnlineVotingSupported_IsTrueWhenAnyVoterLoginRemains()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["SignIn:Voters:Google"] = "false",
+            ["SignIn:Voters:Facebook"] = "false",
+            ["SignIn:Voters:Kakao"] = "false",
+            ["SignIn:Voters:Telegram"] = "false",
+            ["SignIn:Voters:EmailCode"] = "true",
+            ["SignIn:Voters:PhoneCode"] = "false",
+            ["SignIn:Voters:DirectCode"] = "false"
+        };
+
+        var set = Evaluate(values, Environments.Production);
+
+        Assert.True(set.OnlineVotingSupported);
+        Assert.True(set.Voters.SupportsOnlineVoting);
+    }
+
+    [Fact]
+    public void OnlineVotingSupported_IsFalseWhenEveryVoterLoginIsOff()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["SignIn:Voters:Google"] = "false",
+            ["SignIn:Voters:Facebook"] = "false",
+            ["SignIn:Voters:Kakao"] = "false",
+            ["SignIn:Voters:Telegram"] = "false",
+            ["SignIn:Voters:EmailCode"] = "false",
+            ["SignIn:Voters:PhoneCode"] = "false",
+            ["SignIn:Voters:Sms"] = "false",
+            ["SignIn:Voters:Voice"] = "false",
+            ["SignIn:Voters:WhatsApp"] = "false",
+            ["SignIn:Voters:DirectCode"] = "false"
+        };
+
+        var set = Evaluate(values, Environments.Production);
+
+        Assert.False(set.OnlineVotingSupported);
+        Assert.True(set.Officers.Local);
+    }
+
+    [Fact]
+    public void OnlineVotingSupported_IgnoresPhoneCodeWithoutATransport()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["SignIn:Voters:Google"] = "false",
+            ["SignIn:Voters:Facebook"] = "false",
+            ["SignIn:Voters:Kakao"] = "false",
+            ["SignIn:Voters:Telegram"] = "false",
+            ["SignIn:Voters:EmailCode"] = "false",
+            ["SignIn:Voters:PhoneCode"] = "true",
+            ["SignIn:Voters:Sms"] = "false",
+            ["SignIn:Voters:Voice"] = "false",
+            ["SignIn:Voters:WhatsApp"] = "false",
+            ["SignIn:Voters:DirectCode"] = "false"
+        };
+
+        var set = Evaluate(values, Environments.Production);
+
+        Assert.True(set.Voters.PhoneCode);
+        Assert.False(set.OnlineVotingSupported);
     }
 
     private static SignInCapabilitySet Evaluate(Dictionary<string, string?> values, string environment)

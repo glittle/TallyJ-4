@@ -34,6 +34,8 @@ If `SignIn:Officers:Telegram` is omitted, `ClientEnv:enableTelegramLogin` still 
 
 If every officer method is off, the officer login page says so instead of showing an empty form. Leave `SignIn:Officers:Local` true unless another officer method is configured. Voter methods may all be off; in-person elections do not need one.
 
+`onlineVotingSupported` on that same response is true when any voter login remains: Google, Facebook, Kakao, Telegram, email code, SMS, voice, WhatsApp, or a direct code. Phone code alone is not a login. When it is false, the landing page has no voter login, election setup has no online voting tab, and the online-voting routes answer `voting.auth.methodDisabled`. Logout still clears a voter cookie. The browser retries that capabilities request once. If both fail, the gate stays unloaded and the next page tries again. Each election then chooses `UseOnlineVoting` in setup. Front Desk, Monitor, people messages, and the header chip follow that choice for new online voting. Ballots already submitted, recorded Online or Kiosk labels, and a close control for an open window stay. The kiosk switch cannot be turned on, and a new kiosk code is refused, because kiosk sign-in is DirectCode. A flagged voter list, a frozen election or owner, or an owner restriction sets `onlineVotingSuspended`. Setup keeps the switch visible with a short note, and the owner cannot turn it on until a super admin clears the restriction. Send caps do not set that bit. Creating an election also treats an owner freeze (`SendsFrozen`) as that restriction.
+
 ## Example
 
 Password for officers, and only email codes for voters:

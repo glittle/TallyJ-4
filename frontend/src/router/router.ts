@@ -412,6 +412,26 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
   const loginMode = Array.isArray(to.query.mode)
     ? to.query.mode[0]
     : to.query.mode;
+  const voterRoute =
+    to.name === "voter-auth" ||
+    to.name === "voter-elections" ||
+    to.name === "voter-ballot" ||
+    to.name === "voter-confirmation" ||
+    (to.path === "/login" && loginMode === "voter");
+  if (voterRoute) {
+    const { useOnlineVotingGate } =
+      await import("../composables/useOnlineVotingGate");
+    const gate = useOnlineVotingGate();
+    await gate.ensureLoaded();
+    // A failed fetch stays unloaded and the route continues. The API
+    // still refuses voter calls when this host does not offer them.
+    if (
+      gate.capabilitiesLoaded.value &&
+      !gate.serverSupportsOnlineVoting.value
+    ) {
+      return { path: "/" };
+    }
+  }
   if (to.path === "/login" && loginMode === "voter") {
     return { name: "voter-auth" };
   }

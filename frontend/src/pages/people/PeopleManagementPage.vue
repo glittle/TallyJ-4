@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useNotifications } from "@/composables/useNotifications";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
+import { useElectionStore } from "@/stores/electionStore";
 import { useViewportTableHeight } from "@/composables/useViewportTableHeight";
 import { Plus, Search, Upload } from "@element-plus/icons-vue";
 import { ElMessageBox } from "element-plus";
@@ -56,6 +58,11 @@ const router = useRouter();
 const route = useRoute();
 const { t } = useI18n();
 const peopleStore = usePeopleStore();
+const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
+const showOnlineVoting = computed(
+  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
 const { showErrorMessage, showSuccessMessage } = useNotifications();
 const { handleApiError } = useApiErrorHandler();
 const deletingAll = ref(false);
@@ -153,6 +160,7 @@ const personDrawerTitle = computed(() => {
 });
 
 onMounted(async () => {
+  void onlineVotingGate.ensureLoaded();
   try {
     await peopleStore.initializeSignalR();
     await peopleStore.joinElection(electionGuid);
@@ -571,7 +579,7 @@ async function handleDeleteAllPeople() {
                   </el-icon>
                 </template>
               </el-input>
-              <span class="people-toolbar__group">
+              <span v-if="showOnlineVoting" class="people-toolbar__group">
                 <el-select
                   v-model="whatsAppFilter"
                   class="whatsapp-filter"
@@ -613,7 +621,7 @@ async function handleDeleteAllPeople() {
                   {{ $t("people.importPeople") }}
                 </el-button>
               </span>
-              <span class="people-toolbar__group">
+              <span v-if="showOnlineVoting" class="people-toolbar__group">
                 <el-button
                   type="default"
                   :disabled="!canCheckWhatsApp || checkingWhatsApp"
@@ -651,7 +659,7 @@ async function handleDeleteAllPeople() {
                   {{ $t("people.notifyWhatsAppAbort") }}
                 </el-button>
               </span>
-              <span class="people-toolbar__group">
+              <span v-if="showOnlineVoting" class="people-toolbar__group">
                 <el-button
                   type="default"
                   :disabled="!canSendEmail || announcing"
@@ -677,6 +685,7 @@ async function handleDeleteAllPeople() {
                 </el-button>
               </span>
               <span
+                v-if="showOnlineVoting"
                 class="people-toolbar__group people-toolbar__retry"
                 data-testid="people-retry-group"
               >
@@ -747,6 +756,7 @@ async function handleDeleteAllPeople() {
           :people="filteredPeople"
           :loading="loading"
           :table-height="tableHeight"
+          :show-online-voting="showOnlineVoting"
           @edit="handleEdit"
         />
       </div>

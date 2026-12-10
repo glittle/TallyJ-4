@@ -562,26 +562,23 @@ public partial class OnlineVotingService
             return electionIds;
         }
 
-        var flagged = await _context.ElectionSendControls
-            .AsNoTracking()
-            .Where(row => electionIds.Contains(row.ElectionGuid) && row.Flagged)
-            .Select(row => row.ElectionGuid)
-            .ToListAsync();
-        var rejected = await OwnerRestrictionQueries.RejectedOwnerElectionIdsAsync(_context, electionIds);
-        if (flagged.Count == 0 && rejected.Count == 0)
+        var blocked = await OwnerRestrictionQueries.OnlineVotingBlockedElectionIdsAsync(
+            _context,
+            electionIds);
+        if (blocked.Count == 0)
         {
             return electionIds;
         }
 
-        return electionIds.Where(id => !flagged.Contains(id) && !rejected.Contains(id)).ToList();
+        return electionIds.Where(id => !blocked.Contains(id)).ToList();
     }
 
     /// <summary>
     /// True when this email or phone is listed on at least one election and
     /// none of those elections are currently open after
     /// <see cref="ExceptFlaggedElectionsAsync"/>. That includes a closed
-    /// window, an unset open time, a flagged election, and an election with
-    /// no approved owner or co-admin when one is rejected. A voter id that
+    /// window, an unset open time, a flagged election, a frozen election or
+    /// owner, and an election whose owners are restricted. A voter id that
     /// matches no person returns false, so this check does not invent a
     /// not-listed result. Any other type, including a kiosk code, returns false.
     /// </summary>

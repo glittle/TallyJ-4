@@ -1663,7 +1663,8 @@ export const Backend_SecurityEventTypeSchema = {
         50,
         51,
         52,
-        53
+        53,
+        54
     ],
     type: 'integer',
     format: 'int32'
@@ -1841,6 +1842,10 @@ export const Configuration_SignInCapabilitySetSchema = {
         voters: {
             $ref: '#/components/schemas/Configuration_VoterSignInCapabilities'
         },
+        onlineVotingSupported: {
+            type: 'boolean',
+            readOnly: true
+        },
         turnstile: {
             $ref: '#/components/schemas/Configuration_TurnstileClientSettings'
         }
@@ -1894,6 +1899,10 @@ export const Configuration_VoterSignInCapabilitiesSchema = {
         },
         directCode: {
             type: 'boolean'
+        },
+        supportsOnlineVoting: {
+            type: 'boolean',
+            readOnly: true
         }
     },
     additionalProperties: false
@@ -3915,6 +3924,9 @@ export const Owners_OwnerRestrictionDtoSchema = {
             type: 'boolean'
         },
         blocksSends: {
+            type: 'boolean'
+        },
+        sendsFrozen: {
             type: 'boolean'
         }
     },
@@ -8648,10 +8660,47 @@ export const Configuration_SignInCapabilitySetWritableSchema = {
             $ref: '#/components/schemas/Configuration_OfficerSignInCapabilitiesWritable'
         },
         voters: {
-            $ref: '#/components/schemas/Configuration_VoterSignInCapabilities'
+            $ref: '#/components/schemas/Configuration_VoterSignInCapabilitiesWritable'
         },
         turnstile: {
             $ref: '#/components/schemas/Configuration_TurnstileClientSettings'
+        }
+    },
+    additionalProperties: false
+} as const;
+
+export const Configuration_VoterSignInCapabilitiesWritableSchema = {
+    type: 'object',
+    properties: {
+        google: {
+            type: 'boolean'
+        },
+        facebook: {
+            type: 'boolean'
+        },
+        kakao: {
+            type: 'boolean'
+        },
+        telegram: {
+            type: 'boolean'
+        },
+        emailCode: {
+            type: 'boolean'
+        },
+        phoneCode: {
+            type: 'boolean'
+        },
+        sms: {
+            type: 'boolean'
+        },
+        voice: {
+            type: 'boolean'
+        },
+        whatsApp: {
+            type: 'boolean'
+        },
+        directCode: {
+            type: 'boolean'
         }
     },
     additionalProperties: false

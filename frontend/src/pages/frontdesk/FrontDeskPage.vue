@@ -6,6 +6,7 @@ import ActiveTellerSelector from "@/components/tellers/ActiveTellerSelector.vue"
 import { useFrontDeskRegistration } from "@/composables/useFrontDeskRegistration";
 import { useFrontDeskVoters } from "@/composables/useFrontDeskVoters";
 import { useNotifications } from "@/composables/useNotifications";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { useViewportTableHeight } from "@/composables/useViewportTableHeight";
 import { useElectionStore } from "@/stores/electionStore";
 import { useLocationStore } from "@/stores/locationStore";
@@ -35,6 +36,10 @@ const route = useRoute();
 const { t } = useI18n();
 const locationStore = useLocationStore();
 const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
+const showOnlineVoting = computed(
+  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
 const { showSuccessMessage, showErrorMessage } = useNotifications();
 
 const electionGuid = ref(route.params.id as string);
@@ -483,6 +488,7 @@ watch(allVoters, () => {
 });
 
 onMounted(async () => {
+  void onlineVotingGate.ensureLoaded();
   window.addEventListener("keydown", handlePageKeydown);
   await loadData();
   await electionStore.fetchElectionById(electionGuid.value);
@@ -628,6 +634,7 @@ onUnmounted(async () => {
               :has-active-teller="hasActiveTeller"
               :empty-text="emptyListMessage"
               :column-widths="frontDeskTableColumnWidths"
+              :show-online-voting="showOnlineVoting"
               @row-click="handleRowClick"
               @open-envelope="openEnvelopeDialog"
             />

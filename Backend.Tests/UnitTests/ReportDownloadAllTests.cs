@@ -103,7 +103,8 @@ public class ReportDownloadAllTests : ServiceTestBase
         Assert.Contains("Special1", csv);
         Assert.Contains("Special2", csv);
         var headerLine = csv.Split('\n').First(line => line.StartsWith("Area,"));
-        Assert.Contains("Called In,Special1,Special2,Online", headerLine);
+        Assert.Contains("Called In,Special1,Special2,Kiosk", headerLine);
+        Assert.DoesNotContain(",Online", headerLine);
     }
 
     [Fact]

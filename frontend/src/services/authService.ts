@@ -64,6 +64,8 @@ export interface TurnstileClientConfig {
 export interface SignInCapabilityResponse {
   officers: OfficerSignInCapabilities;
   voters: VoterSignInCapabilities;
+  /** True when this host offers at least one voter login. */
+  onlineVotingSupported?: boolean;
   turnstile?: TurnstileClientConfig;
 }
 
@@ -87,6 +89,7 @@ export interface OwnerRestriction {
   nextRequestAt?: string | Date | null;
   canRequestReview?: boolean;
   blocksSends?: boolean;
+  sendsFrozen?: boolean;
 }
 
 export interface UserProfile {
@@ -194,6 +197,7 @@ export const authService = {
     const turnstileOn =
       data.turnstile?.enabled === true && !!data.turnstile.siteKey;
     return {
+      onlineVotingSupported: data.onlineVotingSupported === true,
       turnstile: {
         enabled: turnstileOn,
         siteKey: turnstileOn ? (data.turnstile?.siteKey ?? null) : null,

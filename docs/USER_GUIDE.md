@@ -76,6 +76,16 @@ The dashboard is your home screen after logging in. It displays:
    - **Allow Ties**: Whether tie votes are permitted
 4. Click **Save**
 
+### Online voting
+
+The public landing page shows **Login to Vote** when this server offers a voter login. Election setup then has an **Online voting** tab. Turn **Use online voting** on for that election. Front Desk, Monitor, the people list, and the header chip show online voting only after that.
+
+When the server offers no voter login, those screens do not offer new online voting. The kiosk switch cannot be turned on, and a new kiosk code cannot be issued, because kiosk sign-in uses that same voter login. In-person, mailed, and dropped-off voting are unchanged. Ballots already submitted, a recorded Online or Kiosk method, and an open window stay visible. Accept-all still runs while any online ballot is waiting, and Close now stays available until the window is closed. Reports leave out online-only entries when there is no online data.
+
+Saving the rest of setup, and closing the window, still works when online voting is hidden or restricted. Turning it on, or opening or extending the window, does not.
+
+When a site administrator has restricted the election, the Online voting tab stays, with a note that online voting is restricted. The switch and the kiosk switch cannot be turned on, and a new kiosk code cannot be issued, until that restriction is cleared. Tellers can still see and accept online ballots that were already cast. An owner whose account sends are frozen is treated the same way when creating an election.
+
 ### Viewing Election Details
 
 1. Go to **Elections**

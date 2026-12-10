@@ -202,8 +202,10 @@ public class ElectionDto
     public int PaidSendAllowance { get; set; }
 
     /// <summary>
-    /// When true, online voting is suspended because the election is flagged.
-    /// Teller and in-person entry are unchanged.
+    /// When true, online voting is unavailable until a site administrator clears
+    /// it. The election is flagged, an owner or the election is frozen, or no
+    /// owner is approved and one explicitly restricts the account. Teller and
+    /// in-person entry are unchanged. A send cap does not set this.
     /// </summary>
     public bool OnlineVotingSuspended { get; set; }
 

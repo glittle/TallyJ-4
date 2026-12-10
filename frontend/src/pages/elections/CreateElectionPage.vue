@@ -14,6 +14,8 @@
           :available-elections="availableElections"
           :form-ref="formRef"
           force-basic-tab
+          :host-supports-online-voting="hostSupportsOnlineVoting"
+          :online-voting-suspended="ownerBlocksOnlineVoting"
         />
 
         <el-form-item style="margin-top: 20px">
@@ -30,7 +32,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { computed, ref, reactive, onMounted } from "vue";
+import { authService } from "@/services/authService";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { type FormInstance, type FormRules } from "element-plus";
@@ -54,6 +58,12 @@ const { handleApiError } = useApiErrorHandler();
 
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+const ownerBlocksOnlineVoting = ref(false);
+const { capabilitiesLoaded, serverSupportsOnlineVoting, ensureLoaded } =
+  useOnlineVotingGate();
+const hostSupportsOnlineVoting = computed(
+  () => !capabilitiesLoaded.value || serverSupportsOnlineVoting.value,
+);
 const availableElections = ref<LinkedElectionOption[]>([]);
 
 // `let` is required here so the Vue compiler does not emit
@@ -128,6 +138,14 @@ const rules = reactive<FormRules>({
 });
 
 onMounted(async () => {
+  void ensureLoaded();
+  try {
+    const restriction = await authService.getOwnerRestriction();
+    ownerBlocksOnlineVoting.value =
+      restriction.blocksSends === true || restriction.sendsFrozen === true;
+  } catch {
+    ownerBlocksOnlineVoting.value = false;
+  }
   try {
     await electionStore.fetchElections();
     availableElections.value = electionStore.elections || [];

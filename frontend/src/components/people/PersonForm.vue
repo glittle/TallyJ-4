@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useApiErrorHandler } from "@/composables/useApiErrorHandler";
 import { useNotifications } from "@/composables/useNotifications";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import type { RegistrationHistoryEntryDto } from "@/types/FrontDesk";
 import { hasAcceptedBallot } from "@/utils/acceptedBallot";
 import {
@@ -93,8 +94,18 @@ const showUnitName = computed(() => {
   return peopleStore.peopleList.some((p) => Boolean(p.unitName?.trim()));
 });
 
+const onlineVotingGate = useOnlineVotingGate();
+const showOnlineVoting = computed(
+  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
 const electionHasKiosk = computed(() =>
   electionSupportsKiosk(electionStore.currentElection?.votingMethods),
+);
+const kioskMintBlocked = computed(
+  () =>
+    electionStore.currentElection?.onlineVotingSuspended === true ||
+    (onlineVotingGate.capabilitiesLoaded.value &&
+      !onlineVotingGate.serverSupportsOnlineVoting.value),
 );
 
 const isEditMode = computed(() => props.isEdit === true);
@@ -330,6 +341,7 @@ function formatHistoryDetails(entry: RegistrationHistoryEntryDto): string {
 }
 
 onMounted(async () => {
+  void onlineVotingGate.ensureLoaded();
   await Promise.all([
     eligibilityStore.fetchReasons(),
     electionStore.fetchElectionById(props.electionGuid),
@@ -690,7 +702,10 @@ defineExpose({
       <el-form-item :label="$t('people.phone')" prop="phone">
         <div class="phone-field">
           <el-input v-model="form.phone" />
-          <div v-if="isEditMode && phoneOnlineVoter" class="phone-online-voter">
+          <div
+            v-if="isEditMode && phoneOnlineVoter && showOnlineVoting"
+            class="phone-online-voter"
+          >
             <div class="phone-online-voter__row">
               <span>{{ $t("people.phoneOnlineVoter.auth") }}</span>
               <span>{{ phoneAuthText }}</span>
@@ -802,6 +817,7 @@ defineExpose({
             class="kiosk-code-generate"
             data-testid="generate-kiosk-code"
             :loading="generatingKioskCode"
+            :disabled="kioskMintBlocked"
             @click="handleGenerateKioskCode"
           >
             {{

@@ -512,7 +512,8 @@ export const BackendSecurityEventType = {
     50: 50,
     51: 51,
     52: 52,
-    53: 53
+    53: 53,
+    54: 54
 } as const;
 
 export type BackendSecurityEventType = typeof BackendSecurityEventType[keyof typeof BackendSecurityEventType];
@@ -567,6 +568,7 @@ export type ConfigurationOfficerSignInCapabilities = {
 export type ConfigurationSignInCapabilitySet = {
     officers?: ConfigurationOfficerSignInCapabilities;
     voters?: ConfigurationVoterSignInCapabilities;
+    readonly onlineVotingSupported?: boolean;
     turnstile?: ConfigurationTurnstileClientSettings;
 };
 
@@ -586,6 +588,7 @@ export type ConfigurationVoterSignInCapabilities = {
     voice?: boolean;
     whatsApp?: boolean;
     directCode?: boolean;
+    readonly supportsOnlineVoting?: boolean;
 };
 
 export type ControllersChooseLocationRequest = {
@@ -1198,6 +1201,7 @@ export type OwnersOwnerRestrictionDto = {
     nextRequestAt?: Date | null;
     canRequestReview?: boolean;
     blocksSends?: boolean;
+    sendsFrozen?: boolean;
 };
 
 export type OwnersOwnerReviewCountDto = {
@@ -2513,8 +2517,21 @@ export type ConfigurationOfficerSignInCapabilitiesWritable = {
 
 export type ConfigurationSignInCapabilitySetWritable = {
     officers?: ConfigurationOfficerSignInCapabilitiesWritable;
-    voters?: ConfigurationVoterSignInCapabilities;
+    voters?: ConfigurationVoterSignInCapabilitiesWritable;
     turnstile?: ConfigurationTurnstileClientSettings;
+};
+
+export type ConfigurationVoterSignInCapabilitiesWritable = {
+    google?: boolean;
+    facebook?: boolean;
+    kakao?: boolean;
+    telegram?: boolean;
+    emailCode?: boolean;
+    phoneCode?: boolean;
+    sms?: boolean;
+    voice?: boolean;
+    whatsApp?: boolean;
+    directCode?: boolean;
 };
 
 export type ElectionsElectionSummaryDtoWritable = {
