@@ -68,9 +68,8 @@ describe("ElectionFormTabs restricted online voting", () => {
       .find((tab) => tab.text().includes("Online"));
     expect(onlineTab).toBeUndefined();
     expect(wrapper.text()).toContain("Expected phone countries");
-    expect(wrapper.find('[data-testid="election-kiosk-toggle"]').exists()).toBe(
-      true,
-    );
+    const kioskSwitch = wrapper.get('[data-testid="election-kiosk-toggle"]');
+    expect(kioskSwitch.classes()).toContain("is-disabled");
     const placeholder = wrapper
       .findAll("input")
       .map((input) => input.attributes("placeholder"))

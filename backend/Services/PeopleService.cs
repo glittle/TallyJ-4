@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Backend.Configuration;
 using Backend.Context;
 using Backend.Entities;
 using Backend.Enumerations;
@@ -24,6 +25,7 @@ public class PeopleService : IPeopleService
     private readonly IHttpContextAccessor? _httpContextAccessor;
     private readonly IGreenApiWhatsAppClient? _greenApiWhatsAppClient;
     private readonly IVoterContactReviewer? _voterContactReviewer;
+    private readonly IOnlineVotingHost? _onlineVotingHost;
     private readonly Func<CancellationToken, Task> _delayBetweenProviderCalls;
 
     /// <summary>
@@ -47,7 +49,8 @@ public class PeopleService : IPeopleService
         IHttpContextAccessor? httpContextAccessor = null,
         IGreenApiWhatsAppClient? greenApiWhatsAppClient = null,
         Func<CancellationToken, Task>? delayBetweenProviderCalls = null,
-        IVoterContactReviewer? voterContactReviewer = null)
+        IVoterContactReviewer? voterContactReviewer = null,
+        IOnlineVotingHost? onlineVotingHost = null)
     {
         _context = context;
         _logger = logger;
@@ -55,6 +58,7 @@ public class PeopleService : IPeopleService
         _httpContextAccessor = httpContextAccessor;
         _greenApiWhatsAppClient = greenApiWhatsAppClient;
         _voterContactReviewer = voterContactReviewer;
+        _onlineVotingHost = onlineVotingHost;
         _delayBetweenProviderCalls = delayBetweenProviderCalls ?? DefaultDelayBetweenProviderCalls;
     }
 
@@ -557,6 +561,12 @@ public class PeopleService : IPeopleService
         if (!await ElectionSupportsKioskAsync(person.ElectionGuid))
         {
             throw new InvalidOperationException("This election does not support kiosk voting.");
+        }
+
+        // A host with no voter login has DirectCode off, so a new code cannot be used.
+        if (_onlineVotingHost is { Supported: false })
+        {
+            throw new OnlineVotingUnavailableException();
         }
 
         var onlineBlockKey = await OwnerRestrictionQueries.OnlineVotingBlockKeyAsync(

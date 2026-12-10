@@ -138,15 +138,14 @@ function tabLabel(tab: string, label: string) {
 const kioskEnabled = computed({
   get: () => electionSupportsKiosk(model.value.votingMethods),
   set: (enabled: boolean) => {
-    if (enabled && votingRestricted.value) {
+    if (enabled && (votingRestricted.value || !hostOffersOnlineVoting.value)) {
       return;
     }
     model.value.votingMethods = setElectionKioskEnabled(
       model.value.votingMethods,
       enabled,
     );
-    // Kiosk login still uses the online window when this host offers it.
-    // A host that does not, or a restricted election, keeps kiosk on its own.
+    // Kiosk login uses the same voter sign-in as online voting.
     if (enabled && hostOffersOnlineVoting.value && !votingRestricted.value) {
       model.value.useOnlineVoting = true;
       if (!model.value.onlineSelectionProcess) {
@@ -361,7 +360,9 @@ const listModeBlocksOnlineSubmit = computed(() => {
         <el-switch
           v-model="kioskEnabled"
           data-testid="election-kiosk-toggle"
-          :disabled="votingRestricted && !kioskEnabled"
+          :disabled="
+            (votingRestricted || !hostOffersOnlineVoting) && !kioskEnabled
+          "
         />
         <template #help>
           <span class="form-help">{{

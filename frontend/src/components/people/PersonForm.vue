@@ -102,7 +102,10 @@ const electionHasKiosk = computed(() =>
   electionSupportsKiosk(electionStore.currentElection?.votingMethods),
 );
 const kioskMintBlocked = computed(
-  () => electionStore.currentElection?.onlineVotingSuspended === true,
+  () =>
+    electionStore.currentElection?.onlineVotingSuspended === true ||
+    (onlineVotingGate.capabilitiesLoaded.value &&
+      !onlineVotingGate.serverSupportsOnlineVoting.value),
 );
 
 const isEditMode = computed(() => props.isEdit === true);
