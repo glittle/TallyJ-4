@@ -828,15 +828,5 @@
     "t": "Mã cử tri và bỏ phiếu trực tuyến không dùng được cho đến khi quản trị viên trang phê duyệt tài khoản. Bạn có thể gửi mã thử tới email tài khoản. Bỏ phiếu trực tiếp và nhập phiếu vẫn dùng được.",
     "s": "ai",
     "w": "2026-11-01T20:00:00Z"
-  },
-  "elections.form.onlineVotingRestrictedNote": {
-    "t": "Bỏ phiếu trực tuyến bị hạn chế cho cuộc bầu cử này. Quản trị viên trang có thể gỡ hạn chế. Bỏ phiếu trực tiếp vẫn dùng được.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
-  },
-  "elections.onlineVotingUnavailable": {
-    "t": "Máy chủ này không cung cấp bỏ phiếu trực tuyến.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
   }
 }

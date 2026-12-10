@@ -53,41 +53,40 @@ const ballotStore = useBallotStore();
 const locationStore = useLocationStore();
 const electionStore = useElectionStore();
 const onlineVotingGate = useOnlineVotingGate();
-const hasOnlineBallotData = computed(() => {
-  const onlineGuids = new Set(
-    locationStore.locations
-      .filter((location) => isOnlineLocationType(location.locationType))
-      .map((location) => location.locationGuid),
+const hideOnlineFromEntry = computed(() =>
+  onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
+function locationHasOnlineBallots(locationGuid: string): boolean {
+  const location = locationStore.locations.find(
+    (item) => item.locationGuid === locationGuid,
   );
-  if (
-    locationStore.locations.some(
-      (location) =>
-        isOnlineLocationType(location.locationType) &&
-        (location.ballotsCollected ?? 0) > 0,
-    )
-  ) {
+  if ((location?.ballotsCollected ?? 0) > 0) {
     return true;
   }
   return ballotStore.ballots.some(
-    (ballot) =>
-      ballot.locationGuid !== null &&
-      ballot.locationGuid !== undefined &&
-      onlineGuids.has(ballot.locationGuid),
+    (ballot) => ballot.locationGuid === locationGuid,
   );
-});
-const hideOnlineLocations = computed(() =>
-  onlineVotingGate.hidesTellerOnline(
-    electionStore.currentElection,
-    hasOnlineBallotData.value,
-  ),
-);
+}
+/** Entry picker. Online is not a place a teller starts a new ballot. */
 const selectableLocations = computed(() => {
   const locations = locationStore.sortedLocations;
-  if (!hideOnlineLocations.value) {
+  if (!hideOnlineFromEntry.value) {
     return locations;
   }
   return locations.filter(
     (location) => !isOnlineLocationType(location.locationType),
+  );
+});
+/** View filter. Keep Online when ballots were already cast there. */
+const viewFilterLocations = computed(() => {
+  const locations = locationStore.sortedLocations;
+  if (!hideOnlineFromEntry.value) {
+    return locations;
+  }
+  return locations.filter(
+    (location) =>
+      !isOnlineLocationType(location.locationType) ||
+      locationHasOnlineBallots(location.locationGuid),
   );
 });
 const peopleStore = usePeopleStore();
@@ -529,7 +528,7 @@ function handleLocationChange(locationGuid: string | null) {
         <div class="ballot-list-toolbar">
           <BallotViewFilterSelect
             v-model="selectedViewFilter"
-            :locations="selectableLocations"
+            :locations="viewFilterLocations"
             :ballots="ballotStore.ballots"
             :computers-by-location="computersByLocation"
             :ensure-computer-code="computerCode"

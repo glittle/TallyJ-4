@@ -1293,15 +1293,5 @@
     "t": "Wählercodes und die Online-Wahl sind nicht verfügbar, bis ein Super-Admin Ihr Konto freigibt. Einen Testcode dürfen Sie an die E-Mail-Adresse Ihres Kontos senden. Persönliche Wahl und Tellereingabe funktionieren weiter.",
     "s": "ai",
     "w": "2026-11-01T20:00:00Z"
-  },
-  "elections.form.onlineVotingRestrictedNote": {
-    "t": "Die Online-Abstimmung ist für diese Wahl eingeschränkt. Ein Website-Administrator kann die Einschränkung aufheben. Die Abstimmung vor Ort funktioniert weiter.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
-  },
-  "elections.onlineVotingUnavailable": {
-    "t": "Dieser Server bietet keine Online-Abstimmung.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
   }
 }

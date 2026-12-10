@@ -195,7 +195,11 @@ describe("BallotManagementPage", () => {
             template:
               '<div class="el-option" :data-value="value">{{ label }}</div>',
           },
-          ElOptionGroup: true,
+          ElOptionGroup: {
+            props: ["label"],
+            template:
+              '<div class="el-option-group" :data-label="label"><slot /></div>',
+          },
         },
       },
     });
@@ -290,25 +294,27 @@ describe("BallotManagementPage", () => {
     vi.useRealTimers();
   });
 
-  function locationOptionLabels(wrapper: ReturnType<typeof mountPage>) {
-    return wrapper.findAll(".el-option").map((option) => option.text());
+  function pickerLabels(wrapper: ReturnType<typeof mountPage>) {
+    return wrapper
+      .find(".location-select")
+      .findAll(".el-option")
+      .map((option) => option.text());
   }
 
-  it("keeps the Online location when the election is restricted", async () => {
+  function viewFilterLabels(wrapper: ReturnType<typeof mountPage>) {
+    return wrapper
+      .find(".ballot-view-filter-select")
+      .findAll(".el-option")
+      .map((option) => option.text());
+  }
+
+  it("keeps Online in the view filter when a ballot was cast on a restricted election", async () => {
     primeOnlineVotingGateForTests({ loaded: true, supported: true });
     useElectionStore().currentElection = {
       electionGuid: "test-election-guid",
       useOnlineVoting: true,
       onlineVotingSuspended: true,
     } as never;
-    const wrapper = mountPage();
-    await flushPromises();
-
-    expect(locationOptionLabels(wrapper)).toContain("Online");
-  });
-
-  it("keeps the Online location when a ballot was already cast there", async () => {
-    primeOnlineVotingGateForTests({ loaded: true, supported: false });
     ballotStore.ballots = [
       ...mockBallots,
       {
@@ -317,15 +323,18 @@ describe("BallotManagementPage", () => {
         ballotCode: "OL1",
         locationGuid: "loc-online",
         locationName: "Online",
+        computerCode: "OL",
       },
     ];
     const wrapper = mountPage();
     await flushPromises();
 
-    expect(locationOptionLabels(wrapper)).toContain("Online");
+    expect(pickerLabels(wrapper)).not.toContain("Online");
+    expect(pickerLabels(wrapper)).toContain("Main Hall");
+    expect(viewFilterLabels(wrapper)).toContain("All at Online");
   });
 
-  it("drops an empty Online location when the host does not offer online voting", async () => {
+  it("drops an empty Online location from the picker and the view filter", async () => {
     primeOnlineVotingGateForTests({ loaded: true, supported: false });
     useElectionStore().currentElection = {
       electionGuid: "test-election-guid",
@@ -334,9 +343,9 @@ describe("BallotManagementPage", () => {
     const wrapper = mountPage();
     await flushPromises();
 
-    const labels = locationOptionLabels(wrapper);
-    expect(labels).not.toContain("Online");
-    expect(labels).toContain("Main Hall");
+    expect(pickerLabels(wrapper)).not.toContain("Online");
+    expect(pickerLabels(wrapper)).toContain("Main Hall");
+    expect(viewFilterLabels(wrapper)).not.toContain("All at Online");
   });
 
   it("loads ballots and joins signalr on mount", async () => {

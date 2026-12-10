@@ -828,15 +828,5 @@
     "t": "Misimbo ya wapiga kura na kura mtandaoni havipatikani hadi msimamizi wa tovuti aidhinishe akaunti yako. Unaweza kutuma msimbo wa majaribio kwa barua pepe ya akaunti. Kura ya ana kwa ana na uingizaji vinaendelea.",
     "s": "ai",
     "w": "2026-11-01T20:00:00Z"
-  },
-  "elections.form.onlineVotingRestrictedNote": {
-    "t": "Upigaji kura mtandaoni umezuiwa kwa uchaguzi huu. Msimamizi wa tovuti anaweza kuondoa kizuizi. Upigaji kura ana kwa ana bado unafanya kazi.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
-  },
-  "elections.onlineVotingUnavailable": {
-    "t": "Seva hii haitoi upigaji kura mtandaoni.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
   }
 }

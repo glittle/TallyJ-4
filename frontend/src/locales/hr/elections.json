@@ -828,15 +828,5 @@
     "t": "Kodovi birača i online glasovanje nisu dostupni dok administrator mjesta ne odobri vaš račun. Probni kod možete poslati na e-poštu računa. Glasovanje uživo i unos i dalje rade.",
     "s": "ai",
     "w": "2026-11-01T20:00:00Z"
-  },
-  "elections.form.onlineVotingRestrictedNote": {
-    "t": "Online glasovanje je ograničeno za ove izbore. Administrator stranice može ukloniti ograničenje. Glasovanje uživo i dalje radi.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
-  },
-  "elections.onlineVotingUnavailable": {
-    "t": "Ovaj poslužitelj ne nudi online glasovanje.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
   }
 }

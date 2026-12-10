@@ -828,15 +828,5 @@
     "t": "Les codes d'électeur et le vote en ligne ne sont pas disponibles tant qu'un administrateur du site n'a pas approuvé votre compte. Vous pouvez envoyer un code d'essai à l'adresse e-mail de votre compte. Le vote en personne et la saisie par les scrutateurs restent possibles.",
     "s": "ai",
     "w": "2026-11-01T20:00:00Z"
-  },
-  "elections.form.onlineVotingRestrictedNote": {
-    "t": "Le vote en ligne est restreint pour cette élection. Un administrateur du site peut lever la restriction. Le vote en personne fonctionne toujours.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
-  },
-  "elections.onlineVotingUnavailable": {
-    "t": "Ce serveur ne propose pas le vote en ligne.",
-    "s": "ai",
-    "w": "2026-12-10T21:00:00Z"
   }
 }
