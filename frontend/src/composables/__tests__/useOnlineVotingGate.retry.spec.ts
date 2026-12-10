@@ -11,7 +11,7 @@ describe("useOnlineVotingGate when the capabilities fetch fails", () => {
     vi.restoreAllMocks();
   });
 
-  it("retries once and then treats the host as unsupported", async () => {
+  it("retries once and stays unloaded so the next call tries again", async () => {
     resetOnlineVotingGateForTests();
     const fetchCapabilities = vi
       .spyOn(authService, "getSignInCapabilities")
@@ -21,8 +21,12 @@ describe("useOnlineVotingGate when the capabilities fetch fails", () => {
     await gate.ensureLoaded();
 
     expect(fetchCapabilities).toHaveBeenCalledTimes(2);
+    expect(gate.capabilitiesLoaded.value).toBe(false);
     expect(gate.serverSupportsOnlineVoting.value).toBe(false);
-    expect(gate.hidesOnlineVoting({ useOnlineVoting: true })).toBe(true);
+    expect(gate.hidesOnlineVoting({ useOnlineVoting: true })).toBe(false);
+
+    await gate.ensureLoaded();
+    expect(fetchCapabilities).toHaveBeenCalledTimes(4);
   });
 
   it("uses the second answer when the first fetch fails", async () => {

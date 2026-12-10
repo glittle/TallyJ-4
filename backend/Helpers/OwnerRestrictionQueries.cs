@@ -64,9 +64,40 @@ public static class OwnerRestrictionQueries
     }
 
     /// <summary>
-    /// Elections in <paramref name="electionIds"/> that voters and tellers must
-    /// treat as online voting unavailable. Reuses the flagged, freeze, and
-    /// owner-restriction rows. It does not add a flag.
+    /// Phrase for a new online-voting attempt that a restriction blocks, or null when it is not blocked.
+    /// A flag or freeze uses the suspended phrase. An owner restriction uses its own phrase. A send cap does not.
+    /// </summary>
+    public static async Task<string?> OnlineVotingBlockKeyAsync(
+        MainDbContext context,
+        Guid electionGuid,
+        CancellationToken cancellationToken = default)
+    {
+        var control = await context.ElectionSendControls
+            .AsNoTracking()
+            .FirstOrDefaultAsync(row => row.ElectionGuid == electionGuid, cancellationToken);
+        if (control?.Flagged == true || control?.SendsFrozen == true)
+        {
+            return OnlineVotingSuspendedException.MessageKey;
+        }
+
+        var owners = await LoadOwnersAsync(context, electionGuid, cancellationToken);
+        if (owners.Exists(owner => owner.SendsFrozen))
+        {
+            return OnlineVotingSuspendedException.MessageKey;
+        }
+
+        if (ElectionIsOwnerRestricted(owners))
+        {
+            return OwnerRestrictedException.MessageKey;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Elections in <paramref name="electionIds"/> where new online voting stays
+    /// closed. Reuses the flagged, freeze, and owner-restriction rows. It does
+    /// not add a flag. Teller views of ballots already cast are not this check.
     /// </summary>
     public static async Task<List<Guid>> OnlineVotingBlockedElectionIdsAsync(
         MainDbContext context,

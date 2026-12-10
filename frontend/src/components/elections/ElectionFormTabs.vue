@@ -138,6 +138,9 @@ function tabLabel(tab: string, label: string) {
 const kioskEnabled = computed({
   get: () => electionSupportsKiosk(model.value.votingMethods),
   set: (enabled: boolean) => {
+    if (enabled && votingRestricted.value) {
+      return;
+    }
     model.value.votingMethods = setElectionKioskEnabled(
       model.value.votingMethods,
       enabled,
@@ -355,7 +358,11 @@ const listModeBlocksOnlineSubmit = computed(() => {
       </el-form-item>
 
       <el-form-item :label="$t('elections.form.useKiosk')">
-        <el-switch v-model="kioskEnabled" data-testid="election-kiosk-toggle" />
+        <el-switch
+          v-model="kioskEnabled"
+          data-testid="election-kiosk-toggle"
+          :disabled="votingRestricted && !kioskEnabled"
+        />
         <template #help>
           <span class="form-help">{{
             $t(

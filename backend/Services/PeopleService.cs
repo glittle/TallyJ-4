@@ -559,6 +559,19 @@ public class PeopleService : IPeopleService
             throw new InvalidOperationException("This election does not support kiosk voting.");
         }
 
+        var onlineBlockKey = await OwnerRestrictionQueries.OnlineVotingBlockKeyAsync(
+            _context,
+            person.ElectionGuid);
+        if (onlineBlockKey == OwnerRestrictedException.MessageKey)
+        {
+            throw new OwnerRestrictedException();
+        }
+
+        if (onlineBlockKey != null)
+        {
+            throw new OnlineVotingSuspendedException();
+        }
+
         var code = KioskCodeLifetime.HasLiveCode(person.KioskCode)
             ? person.KioskCode!
             : await EnsureKioskCodeAsync(person);

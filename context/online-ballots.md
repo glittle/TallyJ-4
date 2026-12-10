@@ -383,7 +383,7 @@ v4 stores `OnlineSelectionProcess` as `A` (list), `B` (random / free text), or `
 **Status:** active  
 **Evidence:** confirmed (issue #419, Glen 2026-12-10; existing restriction rows from #371 slice 3)
 
-One host answer and one election answer. `SignInCapabilitySet.OnlineVotingSupported` is true when any voter login in the existing sign-in capabilities is on. The frontend reads that boolean. It does not OR the method list itself. A failed capabilities fetch is tried once more, and only the second failure is treated as unsupported. `Election.UseOnlineVoting` is the setup switch, shown only when the host supports online voting. New online voting is hidden when the host is off, the switch is off, or `ElectionDto.OnlineVotingSuspended` is true.
+One host answer and one election answer. `SignInCapabilitySet.OnlineVotingSupported` is true when any voter login in the existing sign-in capabilities is on. The frontend reads that boolean. It does not OR the method list itself. A failed capabilities fetch is tried once more in that call. If both fail, the gate stays unloaded so the next navigation tries again, and voter routes stay reachable until a successful answer says the host is off. `Election.UseOnlineVoting` is the setup switch, shown only when the host supports online voting. New online voting is hidden when the host is off, the switch is off, or `ElectionDto.OnlineVotingSuspended` is true.
 
 `OnlineVotingSuspended` is the existing bit. A flagged voter-list upload, `SendsFrozen` on the election or an owner, or an owner restriction (no approved owner, and one owner explicitly restricted) sets it. A send cap does not. Setup keeps the switch visible and shows a short neutral note. The switch cannot be turned on while the bit is set. A super admin clears it on the existing review screens.
 
@@ -400,9 +400,9 @@ Routes refuse as well as the UI. Voter routes use `voting.auth.methodDisabled` w
 **Status:** active  
 **Evidence:** confirmed (review of the host gate: the gate stops new online voting; ballots, reports, and an open window that are already there stay usable)
 
-The gate refuses a new online ballot and refuses turning the switch on or opening or extending the window. It does not refuse a save that leaves the window as it is, and it does not refuse closing the window. `OnlineVotingWindow.OpensOrExtends` is that check for both setup save and the window update.
+The gate refuses a new online ballot and refuses turning the switch on or opening the window. A setup save that leaves an already-open window as it is still succeeds (`OnlineVotingWindow.OpensOrExtends`). The window update itself gates only when the requested times are an open window (`IsCurrentlyOpen`), so closing or clearing is allowed even when the host is off. A restriction does not hide teller views. The Online location, the monitor online counts and panel, and Accept-all stay available. Hiding those is for an election that never had online voting, or a host that is off and has no online ballots. Opening the window, turning the switch or kiosk on, and minting a new kiosk code stay blocked while the election is restricted. The host being off does not block kiosk.
 
-Pending online ballots (`Submitted` or `Processing`) stay acceptable. Accept-all and its summary still run when any are waiting, including on a restricted election and when the host does not offer online voting. A finalized election is still reported as finalized before that. An empty summary stays hidden.
+Pending online ballots (`Submitted` or `Processing`) stay acceptable. Accept-all and its summary still run when any are waiting, including on a flagged, frozen, or owner-restricted election and when the host does not offer online voting. An empty run that is blocked only by an owner restriction uses `elections.ownerRestricted.onlineBlocked`. A flag or freeze still uses the suspended phrase. A finalized election is still reported as finalized before that. An empty summary stays hidden.
 
 An open window on a hidden or restricted election still has a close control. Finalize does not close the window, so hiding the close control would leave no way to reach Finalized.
 

@@ -1,6 +1,7 @@
 import { authService } from "@/services/authService";
 import {
   electionHidesOnlineVoting,
+  electionHidesTellerOnline,
   electionOnlineVotingRestricted,
   type OnlineVotingElectionState,
 } from "@/utils/onlineVotingGate";
@@ -43,8 +44,10 @@ export function useOnlineVotingGate() {
           loaded.value = true;
         })
         .catch(() => {
+          // Leave loaded false so the next navigation tries again. A failed
+          // answer is not "this host does not offer online voting".
           supported.value = false;
-          loaded.value = true;
+          loaded.value = false;
         })
         .finally(() => {
           pending = null;
@@ -59,11 +62,24 @@ export function useOnlineVotingGate() {
     return electionHidesOnlineVoting(loaded.value, supported.value, election);
   }
 
+  function hidesTellerOnline(
+    election: OnlineVotingElectionState | null | undefined,
+    hasOnlineData = false,
+  ): boolean {
+    return electionHidesTellerOnline(
+      loaded.value,
+      supported.value,
+      election,
+      hasOnlineData,
+    );
+  }
+
   return {
     capabilitiesLoaded: computed(() => loaded.value),
     serverSupportsOnlineVoting: computed(() => supported.value),
     ensureLoaded,
     hidesOnlineVoting,
+    hidesTellerOnline,
     electionShowsOnlineVoting: (
       election: OnlineVotingElectionState | null | undefined,
     ) => !hidesOnlineVoting(election),

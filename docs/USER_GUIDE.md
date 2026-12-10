@@ -84,7 +84,7 @@ When the server offers no voter login, those screens do not offer new online vot
 
 Saving the rest of setup, and closing the window, still works when online voting is hidden or restricted. Turning it on, or opening or extending the window, does not.
 
-When a site administrator has restricted the election, the Online voting tab stays, with a note that online voting is restricted. The switch cannot be turned on until that restriction is cleared. The other screens do not offer new online voting. An owner whose account sends are frozen is treated the same way when creating an election.
+When a site administrator has restricted the election, the Online voting tab stays, with a note that online voting is restricted. The switch and the kiosk switch cannot be turned on, and a new kiosk code cannot be issued, until that restriction is cleared. Tellers can still see and accept online ballots that were already cast. An owner whose account sends are frozen is treated the same way when creating an election.
 
 ### Viewing Election Details
 

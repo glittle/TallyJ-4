@@ -788,15 +788,12 @@ public class ElectionService : IElectionService
         var previousClose = election.OnlineWhenClose;
         var previousCloseIsEstimate = election.OnlineCloseIsEstimate;
 
-        if (OnlineVotingWindow.OpensOrExtends(
-                election.UseOnlineVoting,
-                election.OnlineWhenOpen,
-                election.OnlineWhenClose,
-                election.UseOnlineVoting,
+        // The requested times decide. Closing or clearing is not gated.
+        // Host, switch, and restriction apply only while that window is open.
+        if (OnlineVotingWindow.IsCurrentlyOpen(
+                useOnlineVoting: true,
                 dto.OnlineWhenOpen,
-                dto.OnlineWhenClose,
-                openProvided: true,
-                closeProvided: true))
+                dto.OnlineWhenClose))
         {
             if (_onlineVotingHost is { Supported: false })
             {

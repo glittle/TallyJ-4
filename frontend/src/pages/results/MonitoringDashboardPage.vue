@@ -357,6 +357,25 @@ const onlineVotingGate = useOnlineVotingGate();
 const showOnlineVotingFeatures = computed(
   () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
 );
+const hasOnlineTellerData = computed(() => {
+  const info = monitorInfo.value;
+  if (!info) {
+    return false;
+  }
+  if ((info.onlineVotingInfo?.pendingOnlineBallots ?? 0) > 0) {
+    return true;
+  }
+  if ((info.onlineVotingInfo?.totalOnlineBallots ?? 0) > 0) {
+    return true;
+  }
+  return (info.ballotsByMethod?.online ?? 0) > 0;
+});
+const hideTellerOnline = computed(() =>
+  onlineVotingGate.hidesTellerOnline(
+    electionStore.currentElection,
+    hasOnlineTellerData.value,
+  ),
+);
 const { handleApiError } = useApiErrorHandler();
 const { showSuccessMessage, showErrorMessage } = useNotifications();
 const { t, locale } = useI18n();
@@ -443,12 +462,12 @@ const pendingOnlineBallots = computed(
 );
 const showOnlineMethodCount = computed(
   () =>
-    showOnlineVotingFeatures.value ||
+    !hideTellerOnline.value ||
     (monitorInfo.value?.ballotsByMethod?.online ?? 0) > 0,
 );
 const showOnlinePanel = computed(
   () =>
-    showOnlineVotingFeatures.value ||
+    !hideTellerOnline.value ||
     pendingOnlineBallots.value > 0 ||
     onlineVotingOn.value,
 );
@@ -456,7 +475,7 @@ const visibleComputers = computed(() =>
   (monitorInfo.value?.computers ?? []).filter(
     (row) =>
       !isEmptyOnlineMonitorRow({
-        hideOnline: !showOnlineVotingFeatures.value,
+        hideOnline: hideTellerOnline.value,
         name: row.locationName,
         computerCode: row.computerCode,
         ballotCount: row.ballotCount,
@@ -468,7 +487,7 @@ const visibleLocations = computed(() =>
   (monitorInfo.value?.locations ?? []).filter(
     (row) =>
       !isEmptyOnlineMonitorRow({
-        hideOnline: !showOnlineVotingFeatures.value,
+        hideOnline: hideTellerOnline.value,
         name: row.locationName,
         ballotCount: row.ballotCount,
         voteCount: row.voteCount,

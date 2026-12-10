@@ -3,7 +3,9 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import BallotManagementPage from "../BallotManagementPage.vue";
+import { primeOnlineVotingGateForTests } from "@/composables/useOnlineVotingGate";
 import { useBallotStore } from "@/stores/ballotStore";
+import { useElectionStore } from "@/stores/electionStore";
 import { useLocationStore } from "@/stores/locationStore";
 import { usePeopleStore } from "@/stores/peopleStore";
 import type { BallotSummaryDto } from "@/utils/ballotSummary";
@@ -186,9 +188,13 @@ describe("BallotManagementPage", () => {
             props: ["modelValue"],
             emits: ["update:modelValue"],
             template:
-              '<div class="el-select" @click="$emit(\'update:modelValue\', modelValue)">{{ modelValue }}</div>',
+              '<div class="el-select" @click="$emit(\'update:modelValue\', modelValue)">{{ modelValue }}<slot /></div>',
           },
-          ElOption: true,
+          ElOption: {
+            props: ["label", "value"],
+            template:
+              '<div class="el-option" :data-value="value">{{ label }}</div>',
+          },
           ElOptionGroup: true,
         },
       },
@@ -282,6 +288,55 @@ describe("BallotManagementPage", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  function locationOptionLabels(wrapper: ReturnType<typeof mountPage>) {
+    return wrapper.findAll(".el-option").map((option) => option.text());
+  }
+
+  it("keeps the Online location when the election is restricted", async () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: true });
+    useElectionStore().currentElection = {
+      electionGuid: "test-election-guid",
+      useOnlineVoting: true,
+      onlineVotingSuspended: true,
+    } as never;
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(locationOptionLabels(wrapper)).toContain("Online");
+  });
+
+  it("keeps the Online location when a ballot was already cast there", async () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    ballotStore.ballots = [
+      ...mockBallots,
+      {
+        ...mockBallots[0],
+        ballotGuid: "ballot-online",
+        ballotCode: "OL1",
+        locationGuid: "loc-online",
+        locationName: "Online",
+      },
+    ];
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(locationOptionLabels(wrapper)).toContain("Online");
+  });
+
+  it("drops an empty Online location when the host does not offer online voting", async () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    useElectionStore().currentElection = {
+      electionGuid: "test-election-guid",
+      useOnlineVoting: true,
+    } as never;
+    const wrapper = mountPage();
+    await flushPromises();
+
+    const labels = locationOptionLabels(wrapper);
+    expect(labels).not.toContain("Online");
+    expect(labels).toContain("Main Hall");
   });
 
   it("loads ballots and joins signalr on mount", async () => {

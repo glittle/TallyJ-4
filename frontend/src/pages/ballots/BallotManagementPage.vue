@@ -53,12 +53,37 @@ const ballotStore = useBallotStore();
 const locationStore = useLocationStore();
 const electionStore = useElectionStore();
 const onlineVotingGate = useOnlineVotingGate();
-const showOnlineVoting = computed(
-  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+const hasOnlineBallotData = computed(() => {
+  const onlineGuids = new Set(
+    locationStore.locations
+      .filter((location) => isOnlineLocationType(location.locationType))
+      .map((location) => location.locationGuid),
+  );
+  if (
+    locationStore.locations.some(
+      (location) =>
+        isOnlineLocationType(location.locationType) &&
+        (location.ballotsCollected ?? 0) > 0,
+    )
+  ) {
+    return true;
+  }
+  return ballotStore.ballots.some(
+    (ballot) =>
+      ballot.locationGuid !== null &&
+      ballot.locationGuid !== undefined &&
+      onlineGuids.has(ballot.locationGuid),
+  );
+});
+const hideOnlineLocations = computed(() =>
+  onlineVotingGate.hidesTellerOnline(
+    electionStore.currentElection,
+    hasOnlineBallotData.value,
+  ),
 );
 const selectableLocations = computed(() => {
   const locations = locationStore.sortedLocations;
-  if (showOnlineVoting.value) {
+  if (!hideOnlineLocations.value) {
     return locations;
   }
   return locations.filter(

@@ -50,6 +50,7 @@ const {
     electionGuid: "election-1",
     onlineCloseIsEstimate: true,
     useOnlineVoting: undefined as boolean | undefined,
+    onlineVotingSuspended: undefined as boolean | undefined,
     onlineWhenOpen: undefined as string | null | undefined,
     onlineWhenClose: undefined as string | null | undefined,
   },
@@ -243,6 +244,7 @@ describe("MonitoringDashboardPage Accept all", () => {
     mockElection.electionGuid = "election-1";
     mockElection.onlineCloseIsEstimate = true;
     mockElection.useOnlineVoting = undefined;
+    mockElection.onlineVotingSuspended = undefined;
     mockElection.onlineWhenOpen = undefined;
     mockElection.onlineWhenClose = undefined;
     mockMonitor.onlineVotingInfo.onlineVotingEnabled = true;
@@ -683,6 +685,44 @@ describe("MonitoringDashboardPage Accept all", () => {
       online: 3,
     };
   });
+
+  it("keeps the online panel when the election is restricted and nothing is pending", async () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: true });
+    mockElection.useOnlineVoting = true;
+    mockElection.onlineVotingSuspended = true;
+    mockElection.onlineWhenOpen = undefined;
+    mockElection.onlineWhenClose = undefined;
+    mockMonitor.onlineVotingInfo.pendingOnlineBallots = 0;
+    mockMonitor.onlineVotingInfo.totalOnlineBallots = 0;
+    mockMonitor.onlineVotingInfo.onlineVotingEnabled = false;
+    mockMonitor.ballotsByMethod = {
+      inPerson: 4,
+      mailed: 2,
+      droppedOff: 1,
+      kiosk: 1,
+      online: 0,
+    };
+    mockFetchMonitor.mockResolvedValue(copyMonitor());
+    const wrapper = await mountPage();
+
+    expect(wrapper.find("[data-testid='method-count-online']").exists()).toBe(
+      true,
+    );
+    expect(
+      wrapper.find("[data-testid='accept-all-online-ballots']").exists(),
+    ).toBe(true);
+    expect(
+      wrapper.find("[data-testid='open-online-voting-5-minutes']").exists(),
+    ).toBe(false);
+    mockMonitor.onlineVotingInfo.totalOnlineBallots = 4;
+    mockMonitor.ballotsByMethod = {
+      inPerson: 4,
+      mailed: 2,
+      droppedOff: 1,
+      kiosk: 1,
+      online: 3,
+    };
+  });
 });
 
 describe("MonitoringDashboardPage close countdown", () => {
@@ -695,6 +735,7 @@ describe("MonitoringDashboardPage close countdown", () => {
     mockElection.electionGuid = "election-1";
     mockElection.onlineCloseIsEstimate = true;
     mockElection.useOnlineVoting = undefined;
+    mockElection.onlineVotingSuspended = undefined;
     mockElection.onlineWhenOpen = undefined;
     mockElection.onlineWhenClose = undefined;
     mockMonitor.onlineVotingInfo.onlineVotingEnabled = true;

@@ -513,7 +513,7 @@ GROUP BY dbid;
 
 ### Feature Flags
 
-Online voting is not a separate flag. It follows the voter sign-in methods in [SIGN_IN_METHODS.md](SIGN_IN_METHODS.md). When every voter login is off, `GET /api/auth/sign-in-capabilities` returns `onlineVotingSupported: false` and the app does not offer new online voting. A capabilities fetch that fails is retried once. A super admin clears a restricted election from the existing owner-review and flagged-list screens. That uses the same restriction rows as paid sends, including an owner freeze. It does not add a new flag. Existing online ballots stay acceptable, and an open window can still be closed. A package imported while this host is off is stored with online voting off, and the import log says so.
+Online voting is not a separate flag. It follows the voter sign-in methods in [SIGN_IN_METHODS.md](SIGN_IN_METHODS.md). When every voter login is off, `GET /api/auth/sign-in-capabilities` returns `onlineVotingSupported: false` and the app does not offer new online voting. A capabilities fetch that fails is retried once and is not treated as "this host is off"; the next page tries again. A super admin clears a restricted election from the existing owner-review and flagged-list screens. That uses the same restriction rows as paid sends, including an owner freeze. It does not add a new flag. Existing online ballots stay acceptable, and an open window can still be closed. A package imported while this host is off is stored with online voting off, and the import log says so.
 
 **Database Seeding:**
 ```json

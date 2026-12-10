@@ -423,7 +423,12 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
       await import("../composables/useOnlineVotingGate");
     const gate = useOnlineVotingGate();
     await gate.ensureLoaded();
-    if (!gate.serverSupportsOnlineVoting.value) {
+    // A failed fetch stays unloaded and the route continues. The API
+    // still refuses voter calls when this host does not offer them.
+    if (
+      gate.capabilitiesLoaded.value &&
+      !gate.serverSupportsOnlineVoting.value
+    ) {
       return { path: "/" };
     }
   }

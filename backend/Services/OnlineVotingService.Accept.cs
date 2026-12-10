@@ -86,18 +86,21 @@ public partial class OnlineVotingService
         }
 
         var pending = await CountPendingAndAcceptedAsync(electionGuid);
-        if (pending.Pending == 0 && await OnlineVotingIsUnavailableAsync(election.UseOnlineVoting, electionGuid))
+        if (pending.Pending == 0)
         {
             var messageKey = !SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported
                 ? OnlineVotingUnavailableException.MessageKey
                 : !election.UseOnlineVoting
                     ? OnlineVotingDisabledException.MessageKey
-                    : OnlineVotingSuspendedException.MessageKey;
-            return new AcceptAllOnlineBallotsResultDto
+                    : await OwnerRestrictionQueries.OnlineVotingBlockKeyAsync(_context, electionGuid);
+            if (messageKey != null)
             {
-                Success = false,
-                MessageKey = messageKey
-            };
+                return new AcceptAllOnlineBallotsResultDto
+                {
+                    Success = false,
+                    MessageKey = messageKey
+                };
+            }
         }
 
         if (!_acceptLock.TryEnter(electionGuid))

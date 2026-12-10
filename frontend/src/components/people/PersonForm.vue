@@ -101,6 +101,9 @@ const showOnlineVoting = computed(
 const electionHasKiosk = computed(() =>
   electionSupportsKiosk(electionStore.currentElection?.votingMethods),
 );
+const kioskMintBlocked = computed(
+  () => electionStore.currentElection?.onlineVotingSuspended === true,
+);
 
 const isEditMode = computed(() => props.isEdit === true);
 
@@ -811,6 +814,7 @@ defineExpose({
             class="kiosk-code-generate"
             data-testid="generate-kiosk-code"
             :loading="generatingKioskCode"
+            :disabled="kioskMintBlocked"
             @click="handleGenerateKioskCode"
           >
             {{

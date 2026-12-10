@@ -19,8 +19,18 @@ const route = useRoute();
 const locationStore = useLocationStore();
 const electionStore = useElectionStore();
 const onlineVotingGate = useOnlineVotingGate();
-const showOnlineVoting = computed(
-  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+const hasOnlineLocationData = computed(() =>
+  locationStore.locations.some(
+    (location) =>
+      isOnlineLocationType(location.locationType) &&
+      (location.ballotsCollected ?? 0) > 0,
+  ),
+);
+const hideOnlineLocations = computed(() =>
+  onlineVotingGate.hidesTellerOnline(
+    electionStore.currentElection,
+    hasOnlineLocationData.value,
+  ),
 );
 const { showErrorMessage } = useNotifications();
 const { t } = useI18n();
@@ -32,7 +42,7 @@ const editingLocation = ref<LocationDto | null>(null);
 const loading = computed(() => locationStore.loading);
 const sortedLocations = computed(() => {
   const locations = locationStore.sortedLocations;
-  if (showOnlineVoting.value) {
+  if (!hideOnlineLocations.value) {
     return locations;
   }
   return locations.filter(

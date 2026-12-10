@@ -89,6 +89,54 @@ public class OnlineVotingServiceAcceptAllTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task AcceptAll_FlaggedElectionWithPendingBallots_StillAccepts()
+    {
+        var election = await SeedOpenElectionAsync();
+        var (person, email) = await SeedVoterAsync(election.ElectionGuid);
+        var submit = await SubmitPendingAsync(election.ElectionGuid, email, person.PersonGuid);
+        Assert.True(submit.Success);
+
+        Context.ElectionSendControls.Add(new ElectionSendControl
+        {
+            ElectionGuid = election.ElectionGuid,
+            Flagged = true
+        });
+        await Context.SaveChangesAsync();
+
+        var summary = await _service.GetAcceptAllSummaryAsync(election.ElectionGuid);
+        Assert.NotNull(summary);
+        Assert.Equal(1, summary.PendingCount);
+
+        var accept = await _service.AcceptAllPendingAsync(election.ElectionGuid);
+        Assert.True(accept.Success);
+        Assert.Equal(1, accept.AcceptedCount);
+    }
+
+    [Fact]
+    public async Task AcceptAll_OwnerRestrictedWithNothingPending_UsesTheOwnerPhrase()
+    {
+        var election = await SeedOpenElectionAsync();
+        var ownerId = Guid.NewGuid();
+        Context.JoinElectionUsers.Add(new JoinElectionUser
+        {
+            ElectionGuid = election.ElectionGuid,
+            UserId = ownerId,
+            Role = "Owner"
+        });
+        Context.OwnerSendControls.Add(new OwnerSendControl
+        {
+            UserId = ownerId,
+            RestrictionStatus = OwnerRestrictionStatus.Restricted
+        });
+        await Context.SaveChangesAsync();
+
+        var result = await _service.AcceptAllPendingAsync(election.ElectionGuid);
+
+        Assert.False(result.Success);
+        Assert.Equal(OwnerRestrictedException.MessageKey, result.MessageKey);
+    }
+
+    [Fact]
     public async Task Submit_SubmittedThenIsDraftTrue_StaysSubmittedAndAcceptAllPending()
     {
         var election = await SeedOpenElectionAsync();
