@@ -70,6 +70,15 @@ public partial class OnlineVotingService
             };
         }
 
+        if (ElectionFinalizedWriteGuard.IsLocked(election.ElectionStage))
+        {
+            return new AcceptAllOnlineBallotsResultDto
+            {
+                Success = false,
+                MessageKey = "monitoring.acceptAll.finalized"
+            };
+        }
+
         if (!SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported)
         {
             return new AcceptAllOnlineBallotsResultDto
@@ -94,15 +103,6 @@ public partial class OnlineVotingService
             {
                 Success = false,
                 MessageKey = OnlineVotingSuspendedException.MessageKey
-            };
-        }
-
-        if (ElectionFinalizedWriteGuard.IsLocked(election.ElectionStage))
-        {
-            return new AcceptAllOnlineBallotsResultDto
-            {
-                Success = false,
-                MessageKey = "monitoring.acceptAll.finalized"
             };
         }
 
