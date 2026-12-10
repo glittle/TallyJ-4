@@ -67,6 +67,21 @@ public sealed class TurnstileActionFilter : IAsyncActionFilter, IOrderedFilter
             _action,
             http.RequestAborted);
 
+        if (verification.Reason == "bypassed")
+        {
+            await _audit.LogSecurityEventAsync(new CreateSecurityAuditLogDto
+            {
+                EventType = SecurityEventType.TurnstileBypassed,
+                IpAddress = Trim(http.GetClientIpAddress(), 45),
+                UserAgent = Trim(http.Request.Headers.UserAgent.ToString(), 500),
+                Details = Trim(
+                    $"Turnstile bypassed for {_action} because siteverify was unreachable",
+                    2000),
+                IsSuspicious = false,
+                Severity = SecurityEventSeverity.Warning
+            });
+        }
+
         if (verification.Allowed)
         {
             await next();

@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
 import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
 import { TurnstileAction } from "@/domain/turnstile";
+import type { TurnstileDecision } from "@/composables/useTurnstile";
 import { localPasswordProblems } from "@/domain/localPasswordRules";
 import { authService } from "../services/authService";
 import { useSignInCapabilities } from "@/composables/useSignInCapabilities";
@@ -30,7 +31,7 @@ const token = queryValue(route.query.token);
 
 const formRef = ref<FormInstance>();
 const turnstileRef = ref<{
-  tokenForSubmit: () => string | null | undefined;
+  tokenForSubmit: () => Promise<TurnstileDecision>;
   reset: () => void;
 } | null>(null);
 const loading = ref(false);
@@ -112,7 +113,7 @@ function describeError(error: unknown): string[] {
 }
 
 async function submit() {
-  if (phase.value !== "form") {
+  if (loading.value || phase.value !== "form") {
     return;
   }
 
@@ -139,14 +140,15 @@ async function submit() {
     return;
   }
 
-  const turnstileToken = turnstileRef.value?.tokenForSubmit();
-  if (turnstileToken === null) {
-    formError.value = t("auth.errors.turnstileNotReady");
-    return;
-  }
-
   loading.value = true;
+  let turnstileToken: string | undefined;
   try {
+    const decision = await turnstileRef.value?.tokenForSubmit();
+    if (decision && !decision.proceed) {
+      formError.value = t(decision.messageKey);
+      return;
+    }
+    turnstileToken = decision?.token;
     await authService.resetPassword(
       email,
       token,
@@ -285,6 +287,7 @@ function goToLogin() {
               type="primary"
               class="submit-btn"
               :loading="loading"
+              :disabled="loading"
               data-testid="reset-password-submit"
             >
               {{ t("auth.resetPasswordPage.submit") }}

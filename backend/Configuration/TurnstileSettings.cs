@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration;
+
 namespace Backend.Configuration;
 
 /// <summary>
@@ -9,11 +11,16 @@ public static class TurnstileSettings
 {
     public const string SiteKeyName = "Turnstile:SiteKey";
     public const string SecretKeyName = "Turnstile:SecretKey";
+    public const string FailOpenWhenUnreachableName = "Turnstile:FailOpenWhenUnreachable";
 
     public const string OffMessage =
         "Turnstile is off: Turnstile:SiteKey and Turnstile:SecretKey must both be set. The widget is not rendered and checks are skipped.";
 
-    public const string OnMessage = "Turnstile is on.";
+    public const string OnMessage =
+        "Turnstile is on. If siteverify cannot be reached, the request is allowed.";
+
+    public const string OnMessageFailClosed =
+        "Turnstile is on. If siteverify cannot be reached, the request is refused.";
 
     public static bool Configured(string? value) =>
         !string.IsNullOrWhiteSpace(value) && !value.TrimStart().StartsWith('<');
@@ -21,8 +28,22 @@ public static class TurnstileSettings
     public static bool IsEnabled(IConfiguration configuration) =>
         Configured(configuration[SiteKeyName]) && Configured(configuration[SecretKeyName]);
 
-    public static string StartupMessage(IConfiguration configuration) =>
-        IsEnabled(configuration) ? OnMessage : OffMessage;
+    /// <summary>
+    /// Default true. A timeout, a network error, or an HTTP 5xx from siteverify
+    /// allows the request. A missing or rejected token still refuses it.
+    /// </summary>
+    public static bool FailOpenWhenUnreachable(IConfiguration configuration) =>
+        configuration.GetValue(FailOpenWhenUnreachableName, true);
+
+    public static string StartupMessage(IConfiguration configuration)
+    {
+        if (!IsEnabled(configuration))
+        {
+            return OffMessage;
+        }
+
+        return FailOpenWhenUnreachable(configuration) ? OnMessage : OnMessageFailClosed;
+    }
 
     /// <summary>
     /// Public fields for the SPA. The secret is never included.

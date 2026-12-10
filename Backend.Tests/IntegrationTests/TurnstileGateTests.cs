@@ -140,6 +140,59 @@ public class TurnstilePassGateTests : IClassFixture<TurnstilePassFactory>
     }
 
     [Fact]
+    public async Task MissingToken_RefusesRegisterWithInvite_WithoutCreatingAUser()
+    {
+        var email = UniqueEmail();
+        var response = await Post("/api/auth/registerWithInvite", new
+        {
+            email,
+            displayName = "Invited Teller",
+            password = "NewPassword123!",
+            confirmPassword = "NewPassword123!",
+            token = "not-a-real-invite"
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(TurnstileVerifier.FailureKey);
+        using var scope = _factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        (await users.FindByEmailAsync(email)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task PassToken_LetsRegisterWithInvitePastTheGate()
+    {
+        var before = _factory.Handler.Bodies.Count;
+        var response = await Post("/api/auth/registerWithInvite", new
+        {
+            email = UniqueEmail(),
+            displayName = "Invited Teller",
+            password = "NewPassword123!",
+            confirmPassword = "NewPassword123!",
+            token = "not-a-real-invite"
+        }, "widget-token");
+
+        (await response.Content.ReadAsStringAsync()).Should().NotContain(TurnstileVerifier.FailureKey);
+        _factory.Handler.Bodies.Count.Should().Be(before + 1);
+    }
+
+    [Fact]
+    public async Task PassToken_LetsTellerLoginPastTheGate()
+    {
+        var before = _factory.Handler.Bodies.Count;
+        var response = await Post("/api/auth/teller-login", new
+        {
+            electionGuid = Guid.NewGuid(),
+            accessCode = "not-a-code"
+        }, "widget-token");
+
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().NotContain(TurnstileVerifier.FailureKey);
+        body.Should().Contain("auth.tellerJoin.invalidElection");
+        _factory.Handler.Bodies.Count.Should().Be(before + 1);
+    }
+
+    [Fact]
     public async Task Login_IsNotGated()
     {
         var response = await Post("/api/auth/login", new
@@ -242,6 +295,106 @@ public class TurnstileFailGateTests : IClassFixture<TurnstileFailFactory>
     }
 }
 
+public class TurnstileTimeoutOpenTests : IClassFixture<TurnstileTimeoutOpenFactory>
+{
+    private const string Token = "widget-token-not-for-storage";
+    private readonly TurnstileTimeoutOpenFactory _factory;
+    private readonly HttpClient _client;
+
+    public TurnstileTimeoutOpenTests(TurnstileTimeoutOpenFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Timeout_AllowsForgotPassword_AndTheAuditRowHasNoToken()
+    {
+        var email = $"turnstile-open-{Guid.NewGuid():N}@example.com";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var created = await users.CreateAsync(new AppUser
+            {
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true,
+                AuthMethod = "Local"
+            }, "OldPassword123!");
+            created.Succeeded.Should().BeTrue();
+        }
+
+        var response = await TurnstileAuditAssert.PostForgot(_client, email, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(PasswordResetService.AcceptedKey);
+        CustomWebApplicationFactory.MockEmailSender.Sent.Any(message =>
+                message.To.Mailboxes.Any(box =>
+                    string.Equals(box.Address, email, StringComparison.OrdinalIgnoreCase)))
+            .Should().BeTrue();
+        await TurnstileAuditAssert.AssertOmitsToken(_factory, SecurityEventType.TurnstileBypassed, Token);
+    }
+}
+
+public class TurnstileTimeoutClosedTests : IClassFixture<TurnstileTimeoutClosedFactory>
+{
+    private const string Token = "widget-token-not-for-storage";
+    private readonly TurnstileTimeoutClosedFactory _factory;
+    private readonly HttpClient _client;
+
+    public TurnstileTimeoutClosedTests(TurnstileTimeoutClosedFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Timeout_RefusesForgotPassword_AndTheAuditRowHasNoToken()
+    {
+        var email = $"turnstile-closed-{Guid.NewGuid():N}@example.com";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var created = await users.CreateAsync(new AppUser
+            {
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true,
+                AuthMethod = "Local"
+            }, "OldPassword123!");
+            created.Succeeded.Should().BeTrue();
+        }
+
+        var response = await TurnstileAuditAssert.PostForgot(_client, email, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(TurnstileVerifier.FailureKey);
+        CustomWebApplicationFactory.MockEmailSender.Sent.Any(message =>
+                message.To.Mailboxes.Any(box =>
+                    string.Equals(box.Address, email, StringComparison.OrdinalIgnoreCase)))
+            .Should().BeFalse();
+        await TurnstileAuditAssert.AssertOmitsToken(_factory, SecurityEventType.TurnstileRejected, Token);
+    }
+}
+
+public class TurnstileTimeoutOpenFactory : TurnstileFactory
+{
+    public TurnstileTimeoutOpenFactory()
+        : base(TurnstileTestKeys.AlwaysPassSiteKey, TurnstileTestKeys.AlwaysPassSecret, failOpen: true)
+    {
+        Handler.Throw = new TaskCanceledException("timeout");
+    }
+}
+
+public class TurnstileTimeoutClosedFactory : TurnstileFactory
+{
+    public TurnstileTimeoutClosedFactory()
+        : base(TurnstileTestKeys.AlwaysPassSiteKey, TurnstileTestKeys.AlwaysPassSecret, failOpen: false)
+    {
+        Handler.Throw = new TaskCanceledException("timeout");
+    }
+}
+
 public class TurnstilePassFactory : TurnstileFactory
 {
     public TurnstilePassFactory() : base(TurnstileTestKeys.AlwaysPassSiteKey, TurnstileTestKeys.AlwaysPassSecret)
@@ -260,11 +413,13 @@ public abstract class TurnstileFactory : CustomWebApplicationFactory
 {
     private readonly string _siteKey;
     private readonly string _secret;
+    private readonly bool? _failOpen;
 
-    protected TurnstileFactory(string siteKey, string secret)
+    protected TurnstileFactory(string siteKey, string secret, bool? failOpen = null)
     {
         _siteKey = siteKey;
         _secret = secret;
+        _failOpen = failOpen;
     }
 
     public SiteverifyHandler Handler { get; } = new();
@@ -275,13 +430,20 @@ public abstract class TurnstileFactory : CustomWebApplicationFactory
         var handler = Handler;
         var siteKey = _siteKey;
         var secret = _secret;
+        var failOpen = _failOpen;
         builder.ConfigureAppConfiguration((_, config) =>
         {
-            config.AddInMemoryCollection(new Dictionary<string, string?>
+            var values = new Dictionary<string, string?>
             {
                 ["Turnstile:SiteKey"] = siteKey,
                 ["Turnstile:SecretKey"] = secret
-            });
+            };
+            if (failOpen.HasValue)
+            {
+                values["Turnstile:FailOpenWhenUnreachable"] = failOpen.Value ? "true" : "false";
+            }
+
+            config.AddInMemoryCollection(values);
         });
         builder.ConfigureServices(services =>
         {
@@ -298,11 +460,17 @@ public sealed class SiteverifyHandler : HttpMessageHandler
 {
     public List<string> Bodies { get; } = new();
     public string? LastUrl { get; private set; }
+    public Exception? Throw { get; set; }
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
+        if (Throw != null)
+        {
+            throw Throw;
+        }
+
         LastUrl = request.RequestUri?.ToString();
         var body = request.Content == null
             ? ""
@@ -321,5 +489,36 @@ public sealed class SiteverifyHandler : HttpMessageHandler
 
     protected override void Dispose(bool disposing)
     {
+    }
+}
+
+internal static class TurnstileAuditAssert
+{
+    public static async Task<HttpResponseMessage> PostForgot(HttpClient client, string email, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/forgotPassword")
+        {
+            Content = JsonContent.Create(new { email })
+        };
+        request.Headers.TryAddWithoutValidation(TurnstileVerifier.ResponseHeader, token);
+        return await client.SendAsync(request);
+    }
+
+    public static async Task AssertOmitsToken(
+        CustomWebApplicationFactory factory,
+        SecurityEventType eventType,
+        string token)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MainDbContext>();
+        var rows = await db.SecurityAuditLogs.Where(row => row.EventType == eventType).ToListAsync();
+        rows.Should().NotBeEmpty();
+        foreach (var row in rows)
+        {
+            (row.Details ?? "").Should().NotContain(token);
+            (row.Email ?? "").Should().NotContain(token);
+            (row.IpAddress ?? "").Should().NotContain(token);
+            (row.UserAgent ?? "").Should().NotContain(token);
+        }
     }
 }

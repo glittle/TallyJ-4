@@ -1,6 +1,6 @@
 import { authService } from "@/services/authService";
 import { TURNSTILE_SCRIPT_URL } from "@/domain/turnstile";
-import { onBeforeUnmount, ref } from "vue";
+import { onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 interface TurnstileRenderOptions {
@@ -27,6 +27,11 @@ declare global {
     turnstile?: TurnstileApi;
   }
 }
+
+/** Result of waiting until capabilities are known. A missing widget is treated as off. */
+export type TurnstileDecision =
+  | { proceed: true; token?: string }
+  | { proceed: false; messageKey: string };
 
 let scriptPromise: Promise<void> | null = null;
 
@@ -58,24 +63,68 @@ export function ensureTurnstileScript(): Promise<void> {
 
 /**
  * Managed Turnstile widget that stays invisible until Cloudflare asks for a check.
- * <c>tokenForSubmit</c> is <c>undefined</c> when Turnstile is off (or still loading),
- * <c>null</c> when it is on and there is no token yet, and the token string otherwise.
+ * tokenForSubmit waits until capabilities have loaded. It does not treat that wait as off.
  */
 export function useTurnstile(action: string) {
   const { locale } = useI18n();
   const enabled = ref(false);
   const siteKey = ref<string | null>(null);
   const loaded = ref(false);
+  const loadError = ref(false);
   const token = ref<string | null>(null);
   const failed = ref(false);
   const host = ref<HTMLElement | null>(null);
   let widgetId: string | null = null;
+  let loadPromise: Promise<void> | null = null;
+  const stopAutoWaits: Array<() => void> = [];
 
-  function tokenForSubmit(): string | null | undefined {
-    if (!loaded.value || !enabled.value) {
-      return undefined;
+  function load(): Promise<void> {
+    if (!loadPromise) {
+      loadPromise = readCapabilities();
     }
-    return token.value ?? null;
+    return loadPromise;
+  }
+
+  async function readCapabilities() {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const data = await authService.getSignInCapabilities();
+        const config = data.turnstile;
+        enabled.value = config?.enabled === true && !!config.siteKey;
+        siteKey.value = enabled.value ? (config?.siteKey ?? null) : null;
+        loadError.value = false;
+        loaded.value = true;
+        return;
+      } catch {
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+      }
+    }
+    enabled.value = false;
+    siteKey.value = null;
+    loadError.value = true;
+    loaded.value = true;
+  }
+
+  async function tokenForSubmit(): Promise<TurnstileDecision> {
+    await load();
+    if (loadError.value) {
+      return {
+        proceed: false,
+        messageKey: "auth.errors.turnstileReload",
+      };
+    }
+    if (!enabled.value) {
+      return { proceed: true };
+    }
+    if (token.value) {
+      return { proceed: true, token: token.value };
+    }
+    return {
+      proceed: false,
+      messageKey: "auth.errors.turnstileNotReady",
+    };
   }
 
   function reset() {
@@ -86,28 +135,41 @@ export function useTurnstile(action: string) {
     }
   }
 
-  function whenReady(timeoutMs = 8000): Promise<void> {
-    if (loaded.value && (!enabled.value || token.value || failed.value)) {
-      return Promise.resolve();
-    }
+  /**
+   * Resolves when Turnstile is off, or when a token exists.
+   * A capabilities failure resolves "stop". There is no timeout:
+   * a share link waits until the check produces a token.
+   */
+  function whenAutoJoin(): Promise<"go" | "stop"> {
     return new Promise((resolve) => {
-      const timer = window.setTimeout(finish, timeoutMs);
-      const stopLoaded = watchLoaded(finish);
-      function finish() {
-        window.clearTimeout(timer);
-        stopLoaded();
-        resolve();
-      }
+      let done = false;
+      const finish = (result: "go" | "stop") => {
+        if (done) {
+          return;
+        }
+        done = true;
+        stop();
+        resolve(result);
+      };
+      const stop = watch(
+        () =>
+          [loaded.value, loadError.value, enabled.value, token.value] as const,
+        ([isLoaded, error, isEnabled, current]) => {
+          if (!isLoaded) {
+            return;
+          }
+          if (error) {
+            finish("stop");
+            return;
+          }
+          if (!isEnabled || current) {
+            finish("go");
+          }
+        },
+        { immediate: true },
+      );
+      stopAutoWaits.push(() => finish("stop"));
     });
-  }
-
-  function watchLoaded(onDone: () => void): () => void {
-    const timer = window.setInterval(() => {
-      if (loaded.value && (!enabled.value || token.value || failed.value)) {
-        onDone();
-      }
-    }, 50);
-    return () => window.clearInterval(timer);
   }
 
   async function renderWidget() {
@@ -146,21 +208,11 @@ export function useTurnstile(action: string) {
     });
   }
 
-  async function load() {
-    try {
-      const data = await authService.getSignInCapabilities();
-      const config = data.turnstile;
-      enabled.value = config?.enabled === true && !!config.siteKey;
-      siteKey.value = enabled.value ? (config?.siteKey ?? null) : null;
-    } catch {
-      enabled.value = false;
-      siteKey.value = null;
-    } finally {
-      loaded.value = true;
-    }
-  }
-
   onBeforeUnmount(() => {
+    for (const stop of stopAutoWaits) {
+      stop();
+    }
+    stopAutoWaits.length = 0;
     if (widgetId && window.turnstile) {
       window.turnstile.remove(widgetId);
       widgetId = null;
@@ -171,11 +223,11 @@ export function useTurnstile(action: string) {
     enabled,
     failed,
     host,
-    loaded,
     load,
+    loadError,
     renderWidget,
     reset,
     tokenForSubmit,
-    whenReady,
+    whenAutoJoin,
   };
 }

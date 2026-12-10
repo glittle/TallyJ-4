@@ -58,6 +58,7 @@ Common optional settings:
 - `Telegram__*`
 - `SuperAdmin__Emails`
 - `Turnstile__SiteKey` and `Turnstile__SecretKey` (both required to turn Cloudflare Turnstile on; see below)
+- `Turnstile__FailOpenWhenUnreachable` (optional, default true; see below)
 
 Prefer environment variables, secret stores, or deployment-platform secret management.
 
@@ -65,7 +66,11 @@ Prefer environment variables, secret stores, or deployment-platform secret manag
 
 Turnstile is the bot check on anonymous requests that send a message or create a row: voter code request (email, SMS, voice, WhatsApp), forgot-password, guest teller join, open registration, invite registration, and the password-reset form. Officer login, ballot entry, and the online ballot page are not checked.
 
-The check runs on the server. The browser token is sent in the `CF-Turnstile-Response` header. The API posts it, the secret, and the visitor IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`. A missing token, a rejected token, or a siteverify failure refuses the request with `auth.errors.turnstileFailed`, writes a `TurnstileRejected` audit row, and does not send or write. When either key is missing, Turnstile is off: the widget is not rendered and the check is skipped. Startup logs one line, either `Turnstile is on.` or `Turnstile is off: Turnstile:SiteKey and Turnstile:SecretKey must both be set. The widget is not rendered and checks are skipped.`
+The check runs on the server. The browser token is sent in the `CF-Turnstile-Response` header. The API posts it, the secret, and the visitor IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`. A missing token or a rejected token refuses the request with `auth.errors.turnstileFailed`, writes a `TurnstileRejected` audit row, and does not send or write. The audit row does not store the token.
+
+`Turnstile:FailOpenWhenUnreachable` defaults to true. A timeout, a network error, or an HTTP 5xx from siteverify then allows the request, logs a warning, and writes a `TurnstileBypassed` audit row. Set it to false to refuse those requests as well. An HTTP 4xx, or a body that cannot be read, still refuses the request. Glen will confirm the default.
+
+When either key is missing, Turnstile is off: the widget is not rendered and the check is skipped. Startup logs one line: `Turnstile is on. If siteverify cannot be reached, the request is allowed.` when the flag is true, `Turnstile is on. If siteverify cannot be reached, the request is refused.` when it is false, or `Turnstile is off: Turnstile:SiteKey and Turnstile:SecretKey must both be set. The widget is not rendered and checks are skipped.`
 
 The SPA reads `turnstile.enabled` and `turnstile.siteKey` from `GET /api/auth/sign-in-capabilities`. The secret is never sent to the browser.
 
@@ -76,12 +81,13 @@ Set both values in the same place as the other secrets. Later files override ear
 - `C:\AppSettings\TallyJ4.json`
 - `C:\AppSettings\TallyJ4.{SiteType}.json` (for example `TallyJ4.Production.json`)
 - the file named by `TALLYJ_CONFIG_PATH`
-- environment variables `Turnstile__SiteKey` and `Turnstile__SecretKey`
+- environment variables `Turnstile__SiteKey`, `Turnstile__SecretKey`, and `Turnstile__FailOpenWhenUnreachable`
 
 ```json
 "Turnstile": {
   "SiteKey": "<site key from the widget>",
-  "SecretKey": "<secret key from the widget>"
+  "SecretKey": "<secret key from the widget>",
+  "FailOpenWhenUnreachable": true
 }
 ```
 

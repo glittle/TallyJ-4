@@ -20,6 +20,7 @@ public sealed class TurnstileVerification
 
     /// <summary>
     /// <c>skipped</c> when keys are absent, <c>ok</c> when siteverify accepted the token,
+    /// <c>bypassed</c> when siteverify could not be reached and fail-open is on,
     /// otherwise <c>missing</c>, <c>rejected</c>, or <c>unreachable</c>.
     /// </summary>
     public string Reason { get; init; } = "";
@@ -33,6 +34,8 @@ public sealed class TurnstileVerification
     public static TurnstileVerification Ok(string? hostname) =>
         new() { Allowed = true, Reason = "ok", Hostname = hostname };
 
+    public static TurnstileVerification Bypassed() => new() { Allowed = true, Reason = "bypassed" };
+
     public static TurnstileVerification Denied(string reason, string? hostname = null, IReadOnlyList<string>? errorCodes = null) =>
         new()
         {
@@ -44,9 +47,9 @@ public sealed class TurnstileVerification
 }
 
 /// <summary>
-/// Posts the visitor token to Cloudflare <c>siteverify</c>. A missing token, a
-/// <c>success: false</c> body, a non-success HTTP status, or a transport failure
-/// all refuse the request. Nothing is sent when this returns <see cref="TurnstileVerification.Allowed"/> false.
+/// Posts the visitor token to Cloudflare <c>siteverify</c>. A missing or rejected
+/// token refuses the request. A timeout, a network error, or an HTTP 5xx allows
+/// the request when <c>Turnstile:FailOpenWhenUnreachable</c> is true (the default).
 /// </summary>
 public sealed class TurnstileVerifier : ITurnstileVerifier
 {
@@ -129,6 +132,11 @@ public sealed class TurnstileVerifier : ITurnstileVerifier
                     "Turnstile siteverify returned HTTP {Status} for {Action}",
                     (int)response.StatusCode,
                     expectedAction);
+                if ((int)response.StatusCode >= 500)
+                {
+                    return Unreachable();
+                }
+
                 return TurnstileVerification.Denied("unreachable");
             }
 
@@ -159,12 +167,22 @@ public sealed class TurnstileVerifier : ITurnstileVerifier
         {
             throw;
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+        catch (JsonException ex)
         {
-            _logger.LogWarning(ex, "Turnstile siteverify could not be completed for {Action}", expectedAction);
+            _logger.LogWarning(ex, "Turnstile siteverify returned a body that could not be read for {Action}", expectedAction);
             return TurnstileVerification.Denied("unreachable");
         }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Turnstile siteverify could not be completed for {Action}", expectedAction);
+            return Unreachable();
+        }
     }
+
+    private TurnstileVerification Unreachable() =>
+        TurnstileSettings.FailOpenWhenUnreachable(_configuration)
+            ? TurnstileVerification.Bypassed()
+            : TurnstileVerification.Denied("unreachable");
 
     private sealed class SiteverifyResponse
     {

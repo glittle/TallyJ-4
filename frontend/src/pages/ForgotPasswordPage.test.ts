@@ -73,6 +73,35 @@ describe("ForgotPasswordPage", () => {
     forgot.mockRestore();
   });
 
+  it("waits for capabilities before submitting", async () => {
+    let release: (value: ReturnType<typeof capabilities>) => void = () => {};
+    const pending = new Promise<ReturnType<typeof capabilities>>((resolve) => {
+      release = resolve;
+    });
+    const caps = vi
+      .spyOn(authService, "getSignInCapabilities")
+      .mockReturnValue(pending);
+    const forgot = vi
+      .spyOn(authService, "forgotPassword")
+      .mockResolvedValue(undefined);
+
+    const wrapper = await mountPage();
+    await wrapper
+      .get('[data-testid="forgot-password-email"]')
+      .setValue("officer@example.com");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(forgot).not.toHaveBeenCalled();
+
+    release(capabilities(true));
+    await flushPromises();
+
+    expect(forgot).toHaveBeenCalledWith("officer@example.com");
+    forgot.mockRestore();
+    caps.mockRestore();
+  });
+
   it("does not call the API for an empty email", async () => {
     vi.spyOn(authService, "getSignInCapabilities").mockResolvedValue(
       capabilities(true),

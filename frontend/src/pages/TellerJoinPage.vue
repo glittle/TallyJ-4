@@ -2,6 +2,7 @@
 import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
 import { useNotifications } from "@/composables/useNotifications";
 import { TurnstileAction } from "@/domain/turnstile";
+import type { TurnstileDecision } from "@/composables/useTurnstile";
 import { ArrowLeft } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
@@ -31,9 +32,9 @@ const authStore = useAuthStore();
 
 const joinFormRef = ref<FormInstance>();
 const turnstileRef = ref<{
-  tokenForSubmit: () => string | null | undefined;
+  tokenForSubmit: () => Promise<TurnstileDecision>;
   reset: () => void;
-  whenReady: () => Promise<void>;
+  whenAutoJoin: () => Promise<"go" | "stop">;
 } | null>(null);
 const loading = ref(false);
 const loadingElections = ref(false);
@@ -132,54 +133,60 @@ async function cleanupPublicHub() {
   }
 }
 
+let allowAutoJoin = true;
+
 const handleJoin = async () => {
   console.log("Joining election...", joinFormRef.value);
-  if (!joinFormRef.value) {
+  allowAutoJoin = false;
+  if (loading.value || !joinFormRef.value) {
     return;
   }
 
-  await joinFormRef.value.validate(async (valid) => {
+  loading.value = true;
+  let turnstileToken: string | undefined;
+  try {
+    const valid = await new Promise<boolean>((resolve) => {
+      void joinFormRef.value?.validate((ok) => resolve(ok));
+    });
     if (!valid) {
       return;
     }
 
-    const turnstileToken = turnstileRef.value?.tokenForSubmit();
-    if (turnstileToken === null) {
-      showErrorMessage(t("auth.errors.turnstileNotReady"));
+    const decision = await turnstileRef.value?.tokenForSubmit();
+    if (decision && !decision.proceed) {
+      showErrorMessage(t(decision.messageKey));
       return;
     }
+    turnstileToken = decision?.token;
 
-    loading.value = true;
+    const result = await authStore.tellerLogin(
+      joinForm.electionGuid,
+      joinForm.accessCode,
+      ...(turnstileToken ? [turnstileToken] : []),
+    );
+
+    showSuccessMessage(t("auth.tellerJoin.joinSuccess"));
+
+    let redirectPath = `/elections/${result.electionGuid}`;
     try {
-      const result = await authStore.tellerLogin(
-        joinForm.electionGuid,
-        joinForm.accessCode,
-        ...(turnstileToken ? [turnstileToken] : []),
-      );
-
-      showSuccessMessage(t("auth.tellerJoin.joinSuccess"));
-
-      let redirectPath = `/elections/${result.electionGuid}`;
-      try {
-        const election = await electionService.getById(result.electionGuid);
-        const stage = (election.electionStage ?? "SettingUp") as ElectionStage;
-        redirectPath = getGuestTellerRedirectPath(result.electionGuid, stage);
-      } catch {
-        // Ignore stage lookup failures; router guard will redirect if needed.
-      }
-      router.push(redirectPath);
-    } catch (error) {
-      console.error("Teller join failed:", error);
-      showErrorMessage(
-        resolveUserFacingApiError(error, t("auth.tellerJoin.invalidElection")),
-      );
-    } finally {
-      if (turnstileToken) {
-        turnstileRef.value?.reset();
-      }
-      loading.value = false;
+      const election = await electionService.getById(result.electionGuid);
+      const stage = (election.electionStage ?? "SettingUp") as ElectionStage;
+      redirectPath = getGuestTellerRedirectPath(result.electionGuid, stage);
+    } catch {
+      // Ignore stage lookup failures; router guard will redirect if needed.
     }
-  });
+    router.push(redirectPath);
+  } catch (error) {
+    console.error("Teller join failed:", error);
+    showErrorMessage(
+      resolveUserFacingApiError(error, t("auth.tellerJoin.invalidElection")),
+    );
+  } finally {
+    if (turnstileToken) {
+      turnstileRef.value?.reset();
+    }
+    loading.value = false;
+  }
 };
 
 function formatDate(date?: string) {
@@ -224,11 +231,14 @@ onMounted(async () => {
   await Promise.all([fetchAvailableElections(), setupPublicHub()]);
 
   if (prefilledFromUrl.value && electionGuid) {
-    // Prefill from share link, then join once the invisible check has a token.
+    // Prefill from share link, then join once a token exists. Do not time out
+    // and do not show an error while the teller is still waiting on the check.
     joinForm.electionGuid = electionGuid;
     await nextTick();
-    await turnstileRef.value?.whenReady();
-    await handleJoin();
+    const ready = await turnstileRef.value?.whenAutoJoin();
+    if (allowAutoJoin && ready === "go") {
+      await handleJoin();
+    }
   }
 
   globalThis.addEventListener("keydown", handleKeydown);
@@ -318,6 +328,7 @@ onBeforeUnmount(() => {
             <el-button
               type="primary"
               :loading="loading"
+              :disabled="loading"
               class="submit-btn"
               @click="handleJoin"
             >

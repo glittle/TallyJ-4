@@ -149,12 +149,22 @@ public class TurnstileVerifierTests
         HttpUtility.ParseQueryString(handler.Calls[0].Body)["remoteip"].Should().BeNull();
     }
 
-    [Theory]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.BadRequest)]
-    public async Task SiteverifyHttpFailure_FailsClosed(HttpStatusCode status)
+    [Fact]
+    public async Task SiteverifyHttp5xx_FailsOpenByDefault()
     {
-        var handler = new RecordingHandler { Status = status, ResponseJson = "nope" };
+        var handler = new RecordingHandler { Status = HttpStatusCode.InternalServerError, ResponseJson = "nope" };
+        var verifier = Verifier(handler, PassConfig());
+
+        var result = await verifier.VerifyAsync("token", "203.0.113.8", TurnstileVerifier.Actions.NewLogin, CancellationToken.None);
+
+        result.Allowed.Should().BeTrue();
+        result.Reason.Should().Be("bypassed");
+    }
+
+    [Fact]
+    public async Task SiteverifyHttp4xx_StillRefusesWhenFailOpen()
+    {
+        var handler = new RecordingHandler { Status = HttpStatusCode.BadRequest, ResponseJson = "nope" };
         var verifier = Verifier(handler, PassConfig());
 
         var result = await verifier.VerifyAsync("token", "203.0.113.8", TurnstileVerifier.Actions.NewLogin, CancellationToken.None);
@@ -164,15 +174,45 @@ public class TurnstileVerifierTests
     }
 
     [Fact]
-    public async Task SiteverifyThrow_FailsClosed()
+    public async Task SiteverifyTimeout_FailsOpenByDefault()
+    {
+        var handler = new RecordingHandler { Throw = new TaskCanceledException("timeout") };
+        var verifier = Verifier(handler, PassConfig());
+
+        var result = await verifier.VerifyAsync("token", "203.0.113.8", TurnstileVerifier.Actions.AccountRecovery, CancellationToken.None);
+
+        result.Allowed.Should().BeTrue();
+        result.Reason.Should().Be("bypassed");
+    }
+
+    [Fact]
+    public async Task SiteverifyTimeout_FailsClosedWhenConfigured()
+    {
+        var handler = new RecordingHandler { Throw = new TaskCanceledException("timeout") };
+        var verifier = Verifier(handler, FailClosedConfig());
+
+        var result = await verifier.VerifyAsync("token", "203.0.113.8", TurnstileVerifier.Actions.AccountRecovery, CancellationToken.None);
+
+        result.Allowed.Should().BeFalse();
+        result.Reason.Should().Be("unreachable");
+    }
+
+    [Fact]
+    public async Task SiteverifyThrow_FailsOpenByDefault()
     {
         var handler = new RecordingHandler { Throw = new HttpRequestException("down") };
         var verifier = Verifier(handler, PassConfig());
 
         var result = await verifier.VerifyAsync("token", "203.0.113.8", TurnstileVerifier.Actions.RegisterInvite, CancellationToken.None);
 
-        result.Allowed.Should().BeFalse();
-        result.Reason.Should().Be("unreachable");
+        result.Allowed.Should().BeTrue();
+        result.Reason.Should().Be("bypassed");
+    }
+
+    [Fact]
+    public void StartupMessage_SaysFailClosedWhenTheFlagIsFalse()
+    {
+        TurnstileSettings.StartupMessage(FailClosedConfig()).Should().Be(TurnstileSettings.OnMessageFailClosed);
     }
 
     private static TurnstileVerifier Verifier(RecordingHandler handler, IConfiguration configuration) =>
@@ -185,6 +225,11 @@ public class TurnstileVerifierTests
     private static IConfiguration FailConfig() => Config(
         ("Turnstile:SiteKey", TurnstileTestKeys.AlwaysFailSiteKey),
         ("Turnstile:SecretKey", TurnstileTestKeys.AlwaysFailSecret));
+
+    private static IConfiguration FailClosedConfig() => Config(
+        ("Turnstile:SiteKey", TurnstileTestKeys.AlwaysPassSiteKey),
+        ("Turnstile:SecretKey", TurnstileTestKeys.AlwaysPassSecret),
+        ("Turnstile:FailOpenWhenUnreachable", "false"));
 
     private static IConfiguration Config(params (string Key, string? Value)[] values)
     {

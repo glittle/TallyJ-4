@@ -137,12 +137,21 @@ describe("TurnstileWidget", () => {
     expect(options.action).toBe("voter-code");
     expect(options.appearance).toBe("interaction-only");
     expect(options["refresh-expired"]).toBe("auto");
-    expect(wrapper.vm.tokenForSubmit()).toBe("fresh-token");
+    expect(await wrapper.vm.tokenForSubmit()).toEqual({
+      proceed: true,
+      token: "fresh-token",
+    });
 
     options["expired-callback"]?.();
-    expect(wrapper.vm.tokenForSubmit()).toBeNull();
+    expect(await wrapper.vm.tokenForSubmit()).toEqual({
+      proceed: false,
+      messageKey: "auth.errors.turnstileNotReady",
+    });
     options.callback?.("refreshed-token");
-    expect(wrapper.vm.tokenForSubmit()).toBe("refreshed-token");
+    expect(await wrapper.vm.tokenForSubmit()).toEqual({
+      proceed: true,
+      token: "refreshed-token",
+    });
     expect(
       document.querySelector('script[src*="challenges.cloudflare.com"]'),
     ).toBeNull();

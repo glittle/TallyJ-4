@@ -11,10 +11,11 @@ const {
   failed,
   host,
   load,
+  loadError,
   renderWidget,
   reset,
   tokenForSubmit,
-  whenReady,
+  whenAutoJoin,
 } = useTurnstile(props.action);
 
 function setHost(el: unknown) {
@@ -34,11 +35,23 @@ onMounted(async () => {
   }
 });
 
-defineExpose({ reset, tokenForSubmit, whenReady });
+defineExpose({ reset, tokenForSubmit, whenAutoJoin });
 </script>
 
 <template>
-  <div v-if="enabled" class="turnstile-widget" data-testid="turnstile-widget">
+  <p
+    v-if="loadError"
+    class="turnstile-widget turnstile-widget-note"
+    role="status"
+    data-testid="turnstile-reload"
+  >
+    {{ $t("auth.errors.turnstileReload") }}
+  </p>
+  <div
+    v-else-if="enabled"
+    class="turnstile-widget"
+    data-testid="turnstile-widget"
+  >
     <div :ref="setHost" class="turnstile-widget-host"></div>
     <p v-if="failed" class="turnstile-widget-note" role="status">
       {{ $t("auth.errors.turnstileNotReady") }}
@@ -49,10 +62,10 @@ defineExpose({ reset, tokenForSubmit, whenReady });
 <style lang="less">
 .turnstile-widget {
   margin: 0 0 12px;
+}
 
-  .turnstile-widget-note {
-    margin: 8px 0 0;
-    color: var(--el-color-danger);
-  }
+.turnstile-widget-note {
+  margin: 8px 0 0;
+  color: var(--el-color-danger);
 }
 </style>

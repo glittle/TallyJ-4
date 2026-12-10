@@ -2,6 +2,7 @@
 import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
 import { useSignInCapabilities } from "@/composables/useSignInCapabilities";
 import { TurnstileAction } from "@/domain/turnstile";
+import type { TurnstileDecision } from "@/composables/useTurnstile";
 import { useNotifications } from "@/composables/useNotifications";
 import { getAppConfig } from "@/config/appConfig";
 import { localPasswordProblems } from "@/domain/localPasswordRules";
@@ -47,7 +48,7 @@ const submitted = ref(false);
 
 const registerFormRef = ref<FormInstance>();
 const turnstileRef = ref<{
-  tokenForSubmit: () => string | null | undefined;
+  tokenForSubmit: () => Promise<TurnstileDecision>;
   reset: () => void;
 } | null>(null);
 const loading = ref(false);
@@ -144,61 +145,64 @@ const handleGoogleLogin = () => {
 };
 
 const handleRegister = async () => {
-  if (!registerFormRef.value) {
+  if (loading.value || !registerFormRef.value) {
     return;
   }
   if (inviteToken.value && !inviteValid.value) {
     return;
   }
 
-  await registerFormRef.value.validate(async (valid) => {
+  loading.value = true;
+  let turnstileToken: string | undefined;
+  try {
+    const valid = await new Promise<boolean>((resolve) => {
+      void registerFormRef.value?.validate((ok) => resolve(ok));
+    });
     if (!valid) {
       return;
     }
 
-    const turnstileToken = turnstileRef.value?.tokenForSubmit();
-    if (turnstileToken === null) {
-      showErrorMessage(t("auth.errors.turnstileNotReady"));
+    const decision = await turnstileRef.value?.tokenForSubmit();
+    if (decision && !decision.proceed) {
+      showErrorMessage(t(decision.messageKey));
       return;
     }
+    turnstileToken = decision?.token;
 
-    loading.value = true;
-    try {
-      const payload = {
-        email: registerForm.email,
-        displayName: registerForm.displayName.trim(),
-        password: registerForm.password,
-        confirmPassword: registerForm.confirmPassword,
-      };
-      const response = inviteToken.value
-        ? await authService.registerWithInvite(
-            {
-              token: inviteToken.value,
-              ...payload,
-            },
-            ...(turnstileToken ? [turnstileToken] : []),
-          )
-        : await authService.register(
-            payload,
-            ...(turnstileToken ? [turnstileToken] : []),
-          );
-      submitted.value = true;
-      if (response.requiresEmailVerification) {
-        showSuccessMessage(t("auth.registerCheckEmail"));
-      } else {
-        showSuccessMessage(t("auth.registerSuccess"));
-      }
-    } catch (error) {
-      showErrorMessage(
-        resolveUserFacingApiError(error, t("auth.errors.registerFailed")),
-      );
-    } finally {
-      if (turnstileToken) {
-        turnstileRef.value?.reset();
-      }
-      loading.value = false;
+    const payload = {
+      email: registerForm.email,
+      displayName: registerForm.displayName.trim(),
+      password: registerForm.password,
+      confirmPassword: registerForm.confirmPassword,
+    };
+    const response = inviteToken.value
+      ? await authService.registerWithInvite(
+          {
+            token: inviteToken.value,
+            ...payload,
+          },
+          ...(turnstileToken ? [turnstileToken] : []),
+        )
+      : await authService.register(
+          payload,
+          ...(turnstileToken ? [turnstileToken] : []),
+        );
+    submitted.value = true;
+    if (response.requiresEmailVerification) {
+      showSuccessMessage(t("auth.registerCheckEmail"));
+    } else {
+      showSuccessMessage(t("auth.registerSuccess"));
     }
-  });
+  } catch (error) {
+    showErrorMessage(
+      resolveUserFacingApiError(error, t("auth.errors.registerFailed")),
+    );
+  } finally {
+    if (turnstileToken) {
+      turnstileRef.value?.reset();
+    }
+    loading.value = false;
+  }
 };
 
 onMounted(async () => {
@@ -353,6 +357,7 @@ onMounted(async () => {
             type="primary"
             class="submit-btn"
             :loading="loading"
+            :disabled="loading"
             @click="handleRegister"
           >
             {{ t("auth.registerButton") }}

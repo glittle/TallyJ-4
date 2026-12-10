@@ -18,6 +18,7 @@ import { useRoute, useRouter } from "vue-router";
 import TurnstileWidget from "@/components/auth/TurnstileWidget.vue";
 import VoterAuthFaq from "@/components/voting/VoterAuthFaq.vue";
 import { TurnstileAction } from "@/domain/turnstile";
+import type { TurnstileDecision } from "@/composables/useTurnstile";
 import VoterAuthRequestTabs from "@/components/voting/VoterAuthRequestTabs.vue";
 import VoterAuthVerifyStep from "@/components/voting/VoterAuthVerifyStep.vue";
 import { useNotifications } from "../../composables/useNotifications";
@@ -94,7 +95,7 @@ const codeForm = ref({ code: "" });
 const verificationForm = ref({ voterId: "", verifyCode: "" });
 const loading = ref(false);
 const turnstileRef = ref<{
-  tokenForSubmit: () => string | null | undefined;
+  tokenForSubmit: () => Promise<TurnstileDecision>;
   reset: () => void;
 } | null>(null);
 
@@ -225,18 +226,27 @@ async function finishCodeRequest(
   }
 }
 
-function voterTurnstileToken(): string | null | undefined {
-  return turnstileRef.value?.tokenForSubmit();
+async function voterTurnstileToken(): Promise<string | undefined | null> {
+  const decision = await turnstileRef.value?.tokenForSubmit();
+  if (decision && !decision.proceed) {
+    showVoterError(t(decision.messageKey));
+    return null;
+  }
+  return decision?.token;
 }
 
 async function handleRequestEmailCode() {
-  const turnstileToken = voterTurnstileToken();
-  if (turnstileToken === null) {
-    showVoterError(t("auth.errors.turnstileNotReady"));
+  if (loading.value) {
     return;
   }
+  loading.value = true;
+  let turnstileToken: string | undefined;
   try {
-    loading.value = true;
+    const token = await voterTurnstileToken();
+    if (token === null) {
+      return;
+    }
+    turnstileToken = token;
     const { messageKey, channelToken } =
       await onlineVotingStore.requestVerificationCode(
         {
@@ -260,13 +270,17 @@ async function handleRequestEmailCode() {
 }
 
 async function handleRequestPhoneCode() {
-  const turnstileToken = voterTurnstileToken();
-  if (turnstileToken === null) {
-    showVoterError(t("auth.errors.turnstileNotReady"));
+  if (loading.value) {
     return;
   }
+  loading.value = true;
+  let turnstileToken: string | undefined;
   try {
-    loading.value = true;
+    const token = await voterTurnstileToken();
+    if (token === null) {
+      return;
+    }
+    turnstileToken = token;
     const { messageKey, channelToken } =
       await onlineVotingStore.requestVerificationCode(
         {
@@ -290,6 +304,9 @@ async function handleRequestPhoneCode() {
 }
 
 async function handleDirectCodeLogin() {
+  if (loading.value) {
+    return;
+  }
   try {
     loading.value = true;
     await onlineVotingStore.verifyCode({
@@ -307,6 +324,9 @@ async function handleDirectCodeLogin() {
 }
 
 async function handleVerifyCode() {
+  if (loading.value) {
+    return;
+  }
   try {
     loading.value = true;
     await onlineVotingStore.verifyCode(verificationForm.value);

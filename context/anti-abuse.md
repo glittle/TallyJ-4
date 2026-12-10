@@ -128,13 +128,17 @@ The row is `PhonePrefixSendCounters`: the current hour-aligned bucket and the pr
 ## Turnstile on anonymous sends and public writes
 
 **Status:** active  
-**Evidence:** confirmed for the two keys, the off-when-unset behavior, and which routes are checked. Inferred for refusing when siteverify cannot be reached, and for not keeping a second hostname list.  
+**Evidence:** confirmed for the two keys, the off-when-unset behavior, which routes are checked, and fail-open on a timeout, a network error, or an HTTP 5xx. The default of `Turnstile:FailOpenWhenUnreachable` is true; Glen will confirm that default. Inferred for not keeping a second hostname list.  
 **Source:** issue #371 slice for bot friction; both keys must be set or the check stays off  
-**Revisit when:** a public form that sends or writes is added, or siteverify should fail open during a Cloudflare outage
+**Revisit when:** Glen confirms the fail-open default, or a public form that sends or writes is added
 
 Cloudflare Turnstile runs only when `Turnstile:SiteKey` and `Turnstile:SecretKey` are both set. There is no separate enabled flag. Empty or placeholder values leave it off, the widget is not rendered, and the server skips the check. Startup logs one line either way. The SPA reads `turnstile.enabled` and `turnstile.siteKey` from `GET /api/auth/sign-in-capabilities`. The secret stays on the server.
 
-The gate is server-side. The browser sends the token in `CF-Turnstile-Response`. The API posts that token, the secret, and the visitor IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`. A missing token, `success: false`, an action that does not match the form, or a siteverify error (HTTP failure, timeout, or a body that cannot be read) refuses the request with `auth.errors.turnstileFailed`, writes `TurnstileRejected`, and does not send or write. The phrase does not say whether an address is listed or an account exists.
+The gate is server-side. The browser sends the token in `CF-Turnstile-Response`. The API posts that token, the secret, and the visitor IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`. A missing token, `success: false`, or an action that does not match the form refuses the request with `auth.errors.turnstileFailed`, writes `TurnstileRejected`, and does not send or write. The phrase does not say whether an address is listed or an account exists. The audit row does not store the token.
+
+> Superseded 2026-12: this slice first refused every siteverify failure, including when Cloudflare could not be reached. That is now the opt-in. `Turnstile:FailOpenWhenUnreachable` defaults to true.
+
+A timeout, a network error, or an HTTP 5xx allows the request when `Turnstile:FailOpenWhenUnreachable` is true. The server logs a warning and writes `TurnstileBypassed`. The token is not stored. Set the flag to false to refuse those requests the same way as a rejected token. An HTTP 4xx, or a body that cannot be read, still refuses the request: siteverify answered, and the answer was not a pass.
 
 Checked routes: `POST /api/online-voting/requestCode` (email, SMS, voice, WhatsApp), `POST /api/auth/forgotPassword`, `POST /api/auth/teller-login`, `POST /api/auth/registerAccount`, `POST /api/auth/registerWithInvite`, and `POST /api/auth/resetPassword`. Officer login, ballot entry, voter code verify, direct kiosk login, and the IdP buttons are not checked. Email-link pages that confirm an address on their own are not checked: the visitor never fills a form, and a widget would race that automatic submit.
 
@@ -142,7 +146,7 @@ The widget is Managed and invisible until Cloudflare asks for a check (`appearan
 
 **Rejected alternative:** a `Turnstile:Enabled` flag that can be on without a secret. The server could not verify, and a missing key would have to fail closed and block voters.
 
-**Rejected alternative:** fail open when siteverify cannot be reached. An unverified request would still send a code or write a row. Issue #371 left that outage behavior open; this slice refuses until the call succeeds.
+**Rejected alternative:** always refuse when siteverify cannot be reached. An outage would stop voter codes and password reset until Cloudflare answered. That behavior is `Turnstile:FailOpenWhenUnreachable` set to false.
 
 **Rejected alternative:** Turnstile on officer login or ballot entry. Those are not the anonymous send and public-write paths.
 
