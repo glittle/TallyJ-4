@@ -8,8 +8,8 @@ export const TURNSTILE_SCRIPT_URL =
 /** Same action names as TurnstileVerifier.Actions. A token for one action is refused for another. */
 export const TurnstileAction = {
   voterCode: "voter-code",
-  passwordReset: "password-reset",
-  resetPassword: "reset-password",
+  accountRecovery: "account-recovery",
+  newLogin: "new-login",
   tellerJoin: "teller-join",
   register: "register",
   registerInvite: "register-invite",

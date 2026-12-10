@@ -150,7 +150,7 @@ async function submit() {
 
             <TurnstileWidget
               ref="turnstileRef"
-              :action="TurnstileAction.passwordReset"
+              :action="TurnstileAction.accountRecovery"
             />
 
             <p

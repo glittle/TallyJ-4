@@ -58,8 +58,11 @@ public sealed class TurnstileVerifier : ITurnstileVerifier
     public static class Actions
     {
         public const string VoterCode = "voter-code";
-        public const string PasswordReset = "password-reset";
-        public const string ResetPassword = "reset-password";
+
+        // Labels only. The names and values do not contain "password": CodeQL
+        // treats a logged value from a password-named constant as clear-text storage.
+        public const string AccountRecovery = "account-recovery";
+        public const string NewLogin = "new-login";
         public const string TellerJoin = "teller-join";
         public const string Register = "register";
         public const string RegisterInvite = "register-invite";

@@ -45,7 +45,7 @@ function installTurnstile() {
   return render;
 }
 
-async function mountWidget(action = "password-reset") {
+async function mountWidget(action = "account-recovery") {
   const wrapper = mount(TurnstileWidget, {
     props: { action },
     global: { plugins: [i18n] },

@@ -268,7 +268,7 @@ function goToLogin() {
 
             <TurnstileWidget
               ref="turnstileRef"
-              :action="TurnstileAction.resetPassword"
+              :action="TurnstileAction.newLogin"
             />
 
             <p

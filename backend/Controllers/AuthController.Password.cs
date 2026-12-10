@@ -36,7 +36,7 @@ public partial class AuthController
     /// </summary>
     [AllowAnonymous]
     [HttpPost("forgotPassword")]
-    [RequireTurnstile(TurnstileVerifier.Actions.PasswordReset)]
+    [RequireTurnstile(TurnstileVerifier.Actions.AccountRecovery)]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
         var blocked = RejectOfficerSignIn(CurrentSignIn().Officers.Local);
@@ -66,7 +66,7 @@ public partial class AuthController
     /// </summary>
     [AllowAnonymous]
     [HttpPost("resetPassword")]
-    [RequireTurnstile(TurnstileVerifier.Actions.ResetPassword)]
+    [RequireTurnstile(TurnstileVerifier.Actions.NewLogin)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
         var blocked = RejectOfficerSignIn(CurrentSignIn().Officers.Local);

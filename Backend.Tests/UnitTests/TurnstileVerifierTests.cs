@@ -49,7 +49,7 @@ public class TurnstileVerifierTests
         var handler = new RecordingHandler();
         var verifier = Verifier(handler, Config());
 
-        var result = await verifier.VerifyAsync("any-token", "203.0.113.8", "password-reset", CancellationToken.None);
+        var result = await verifier.VerifyAsync("any-token", "203.0.113.8", "account-recovery", CancellationToken.None);
 
         result.Allowed.Should().BeTrue();
         result.Reason.Should().Be("skipped");
@@ -108,7 +108,7 @@ public class TurnstileVerifierTests
         var result = await verifier.VerifyAsync(
             "token-from-widget",
             "203.0.113.9",
-            TurnstileVerifier.Actions.PasswordReset,
+            TurnstileVerifier.Actions.AccountRecovery,
             CancellationToken.None);
 
         result.Allowed.Should().BeFalse();
@@ -157,7 +157,7 @@ public class TurnstileVerifierTests
         var handler = new RecordingHandler { Status = status, ResponseJson = "nope" };
         var verifier = Verifier(handler, PassConfig());
 
-        var result = await verifier.VerifyAsync("token", "203.0.113.8", TurnstileVerifier.Actions.ResetPassword, CancellationToken.None);
+        var result = await verifier.VerifyAsync("token", "203.0.113.8", TurnstileVerifier.Actions.NewLogin, CancellationToken.None);
 
         result.Allowed.Should().BeFalse();
         result.Reason.Should().Be("unreachable");
