@@ -34,6 +34,12 @@ public class OwnerRestrictionDto
     /// True when voter codes and online voting are blocked for this account.
     /// </summary>
     public bool BlocksSends { get; set; }
+
+    /// <summary>
+    /// True when a super admin has frozen sends for this account.
+    /// A freeze blocks new online voting the same way a restriction does.
+    /// </summary>
+    public bool SendsFrozen { get; set; }
 }
 
 /// <summary>

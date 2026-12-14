@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { i18n } from "@/test/setup";
+import { i18n, pinia } from "@/test/setup";
 import type {
   BallotsReport,
   BallotsSummaryReport,
@@ -125,7 +125,7 @@ describe("report location labels", () => {
         selectedReportName: "Voting Method by Venue",
         reportData: report,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [i18n, pinia] },
     });
 
     expectLocationWords(wrapper.text());

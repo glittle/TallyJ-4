@@ -22,6 +22,8 @@
           :paid-sends-used="election.paidSendsUsed"
           :paid-send-allowance="election.paidSendAllowance"
           :eligible-receiver-count="eligibleReceiverCount"
+          :host-supports-online-voting="hostSupportsOnlineVoting"
+          :online-voting-suspended="election.onlineVotingSuspended === true"
         />
 
         <el-form-item style="margin-top: 20px">
@@ -43,6 +45,7 @@
 
 <script setup lang="ts">
 import { useApiErrorHandler } from "@/composables/useApiErrorHandler";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { useNotifications } from "@/composables/useNotifications";
 import { type FormInstance, type FormRules } from "element-plus";
 import { computed, onMounted, reactive, ref } from "vue";
@@ -76,6 +79,11 @@ const loading = computed(
   () => electionStore.loading || electionStatsStore.loading,
 );
 const election = computed(() => electionStore.currentElection);
+const { capabilitiesLoaded, serverSupportsOnlineVoting, ensureLoaded } =
+  useOnlineVotingGate();
+const hostSupportsOnlineVoting = computed(
+  () => !capabilitiesLoaded.value || serverSupportsOnlineVoting.value,
+);
 const ballotCount = computed(
   () => electionStatsStore.getCached(electionGuid)?.ballotCount,
 );
@@ -167,6 +175,7 @@ const rules = reactive<FormRules>({
 });
 
 onMounted(async () => {
+  void ensureLoaded();
   try {
     await Promise.all([
       electionStore.fetchElectionById(electionGuid),

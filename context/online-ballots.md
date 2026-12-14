@@ -59,7 +59,7 @@ Paper ballots entered by tellers, imported ballots, and the tally's Too Few spoi
 **Status:** active  
 **Evidence:** confirmed (issue #453; Glen approved the proposed fix on 2026-11-15). Monitor and dashboard use this same window for "online voting is on": confirmed (issue #470, owner decision 2026-11-29)
 
-Every voter path uses `OnlineVotingWindow`: Google, Facebook, Kakao, and Telegram sign-in, email and phone login-code request and verify, kiosk code verify, ballot submit, and the available-elections list. The monitor's `OnlineVotingEnabled`, the dashboard live-stats `onlineVotingActive`, and the election-list `IsOnlineVotingEnabled` use that same check for "online voting is on". The client helper `isOnlineVotingOn` is the same rule for the monitor page and the dashboard list. Online voting is on, the open time is set and has been reached, and the close time is unset or still ahead. The exact close instant is closed. An unset open time is not open. The setup flag alone is not on, and a stored open time alone is not on. Telegram sign-in applies that rule to the elections that list the Telegram id (email, phone, or kiosk code), not to whichever election happens to be open. Kiosk code verify drops flagged elections and elections with no approved owner or co-admin when one is rejected, the same filter a login-code request uses.
+Every voter path uses `OnlineVotingWindow`: Google, Facebook, Kakao, and Telegram sign-in, email and phone login-code request and verify, kiosk code verify, ballot submit, and the available-elections list. The monitor's `OnlineVotingEnabled`, the dashboard live-stats `onlineVotingActive`, and the election-list `IsOnlineVotingEnabled` use that same check for "online voting is on". The client helper `isOnlineVotingOn` is the same rule for the monitor page and the dashboard list. Online voting is on, the open time is set and has been reached, and the close time is unset or still ahead. The exact close instant is closed. An unset open time is not open. The setup flag alone is not on, and a stored open time alone is not on. Telegram sign-in applies that rule to the elections that list the Telegram id (email, phone, or kiosk code), not to whichever election happens to be open. Email and phone login-code requests drop flagged elections and elections with no approved owner or co-admin when one is rejected. Kiosk code verify uses the same open window and does not drop those elections.
 
 **Rejected alternative:** keep three clocks. External sign-in required both ends and treated the close instant as still open. Login-code and kiosk required a set open time and treated a missing close as open. Submit and the available-elections list treated a missing open time as open. A voter could sign in on one path and be refused on submit, or keep submitting after the open time was cleared.
 
@@ -377,6 +377,44 @@ A missing name or spoiled vote (U01 / U02) is applied **to the selected line**. 
 v4 stores `OnlineSelectionProcess` as `A` (list), `B` (random / free text), or `C` (both). v3 stored `L` / `R` / `B` for the same three modes.
 
 **Rejected alternative:** keep v3's `L`/`R`/`B` letters. Existing v4 elections, seeders, and the voter UI already use `A`/`B`/`C`.
+
+## When online voting is offered
+
+**Status:** active  
+**Evidence:** confirmed (issue #419, Glen 2026-12-10; existing restriction rows from #371 slice 3)
+
+One host answer and one election answer. `SignInCapabilitySet.OnlineVotingSupported` is true when any voter login in the existing sign-in capabilities is on. The frontend reads that boolean. It does not OR the method list itself. A failed capabilities fetch is tried once more in that call. If both fail, the gate stays unloaded so the next navigation tries again, and voter routes stay reachable until a successful answer says the host is off. `Election.UseOnlineVoting` is the setup switch, shown only when the host supports online voting. New online voting is hidden when the host is off, the switch is off, or `ElectionDto.OnlineVotingSuspended` is true.
+
+`OnlineVotingSuspended` is the existing bit. A flagged voter-list upload, `SendsFrozen` on the election or an owner, or an owner restriction (no approved owner, and one owner explicitly restricted) sets it. A send cap does not. Setup keeps the switch visible and shows a short neutral note. The switch cannot be turned on while the bit is set. A super admin clears it on the existing review screens.
+
+Routes refuse as well as the UI. Voter routes use `voting.auth.methodDisabled` when the host is off. Teller routes use `elections.onlineVotingUnavailable` or `elections.onlineVotingDisabled`. A restriction still uses `elections.onlineVotingSuspended` or the owner-restricted phrase. Logout stays available.
+
+**Rejected alternative:** a new server configuration key for “online voting”. The voter sign-in methods already say whether a voter can sign in.
+
+**Rejected alternative:** hide the setup switch with no explanation when the election is restricted. The owner needs to see that a site administrator has to clear it.
+
+**Rejected alternative:** treat a send cap as the restriction. Email and Google login still work when only the cap is hit.
+
+## Hiding online voting does not trap data
+
+**Status:** active  
+**Evidence:** confirmed (review of the host gate: the gate stops new online voting; ballots, reports, and an open window that are already there stay usable; Glen 2026-12-14: kiosk stays available on a restricted election)
+
+The gate refuses a new online ballot and refuses turning the online switch on. A setup save that leaves an already-open window as it is still succeeds (`OnlineVotingWindow.OpensOrExtends`). Turning kiosk on may also turn `UseOnlineVoting` on, and that save is allowed while the election is restricted. A restricted election that lists kiosk may also open or extend the window, from setup and from the header chip, because kiosk sign-in needs an open window. A restricted election that does not list kiosk is still refused. The window update itself gates only when the requested times are an open window (`IsCurrentlyOpen`), so closing or clearing is allowed even when the host is off. A window whose open time is still in the future is not refused here. Voter sign-in still checks the host and the restriction when that time arrives. A kiosk code for this election does not: sign-in and submit succeed on a restricted election while the window is open. A kiosk session minted for another election does not skip the restriction. Email, phone, and external sign-in stay refused. The monitor can show that scheduled window. The ballot entry picker does not offer Online as a new location when online voting is hidden. The ballot view filter and the locations list keep an Online location that already has ballots, so a teller can still find ballots Accept-all created. The monitor online counts and panel, and Accept-all, stay available. Front Desk, Monitor, and People keep the kiosk control when kiosk is on, and keep SMS, WhatsApp, and Monitor's Open-for-5 and schedule-close hidden while the election is restricted. The header chip can open or extend the window when the election lists kiosk and the host offers a voter login. Turning the online switch on stays blocked except when turning kiosk on sets it. Turning kiosk on and minting a new kiosk code stay blocked only while the host offers no voter login.
+
+Pending online ballots (`Submitted` or `Processing`) stay acceptable. Accept-all and its summary still run when any are waiting, including on a flagged, frozen, or owner-restricted election and when the host does not offer online voting. An empty run that is blocked only by an owner restriction uses `elections.ownerRestricted.onlineBlocked`. A flag or freeze still uses the suspended phrase. A finalized election is still reported as finalized before that. An empty summary stays hidden.
+
+An open window on a hidden or restricted election still has a close control. Finalize does not close the window, so hiding the close control would leave no way to reach Finalized.
+
+Reports omit "Ballots (Online Only)", "Voted Online", the online rows and columns, and the reconciliation pending-online line only when online voting is hidden and there is no online data. A downloaded CSV does the same for an empty online count. Recorded method labels stay "Online" or "Kiosk". Online is not offered as a new choice.
+
+A JSON or v3 package that had online voting on is imported with `UseOnlineVoting` false when this host does not offer it. The import log records that the switch was turned off. Window dates on the package are left as imported. The note is skipped when the package already had the switch off.
+
+The create-election restriction check includes the owner freeze (`SendsFrozen`) as well as `blocksSends`.
+
+**Rejected alternative:** hide every online surface, including Accept-all and the close control, whenever the gate is on. That traps submitted ballots and an open window, because Finalize still refuses while the window is open.
+
+**Rejected alternative:** close the window automatically when the election becomes hidden. Finalize already does not close the window; the teller closes it.
 
 ## Related
 

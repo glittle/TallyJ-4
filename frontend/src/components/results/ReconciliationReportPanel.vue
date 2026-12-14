@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
+import { useElectionStore } from "@/stores/electionStore";
 import type { CountReconciliationReportDto } from "@/types";
 import { getVotingMethodLabel } from "@/utils/votingMethodLabels";
-import { computed } from "vue";
+import { computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 
 const props = defineProps<{
@@ -11,6 +13,18 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const onlineVotingGate = useOnlineVotingGate();
+const electionStore = useElectionStore();
+onMounted(() => {
+  void onlineVotingGate.ensureLoaded();
+});
+const showPendingOnline = computed(() => {
+  const count = props.report?.pendingOnlineCount ?? 0;
+  if (count > 0) {
+    return true;
+  }
+  return !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection);
+});
 
 const rows = computed(() => props.report?.mismatches ?? []);
 const hasFrontDeskCountMismatch = computed(() =>
@@ -113,6 +127,7 @@ function detail(
           {{ report.ballotCount }}
         </el-descriptions-item>
         <el-descriptions-item
+          v-if="showPendingOnline"
           :label="$t('tally.reconciliation.pendingOnlineCount')"
         >
           {{ report.pendingOnlineCount }}

@@ -69,7 +69,7 @@
                 </div>
                 <div class="summary-text">
                   <div class="summary-value">
-                    {{ monitorInfo.computers.length }}
+                    {{ visibleComputers.length }}
                   </div>
                   <div class="summary-label">
                     {{ $t("monitoring.activeComputers") }}
@@ -86,7 +86,7 @@
                 </div>
                 <div class="summary-text">
                   <div class="summary-value">
-                    {{ monitorInfo.locations.length }}
+                    {{ visibleLocations.length }}
                   </div>
                   <div class="summary-label">
                     {{ $t("monitoring.locations") }}
@@ -107,9 +107,15 @@
             <span>{{ $t("monitoring.ballotsByMethod.title") }}</span>
           </template>
           <p class="online-ballot-breakdown-note">
-            {{ $t("monitoring.ballotsByMethod.note") }}
+            {{
+              $t(
+                showOnlineMethodCount
+                  ? "monitoring.ballotsByMethod.note"
+                  : "monitoring.ballotsByMethod.noteInPerson",
+              )
+            }}
           </p>
-          <el-descriptions :column="5" border>
+          <el-descriptions :column="showOnlineMethodCount ? 5 : 4" border>
             <el-descriptions-item
               :label="$t('monitoring.ballotsByMethod.inPerson')"
             >
@@ -139,6 +145,7 @@
               }}</span>
             </el-descriptions-item>
             <el-descriptions-item
+              v-if="showOnlineMethodCount"
               :label="$t('monitoring.ballotsByMethod.online')"
             >
               <span data-testid="method-count-online">{{
@@ -165,7 +172,7 @@
           <template #header>
             <span>{{ $t("monitoring.computers") }}</span>
           </template>
-          <el-table :data="monitorInfo.computers" stripe style="width: 100%">
+          <el-table :data="visibleComputers" stripe style="width: 100%">
             <el-table-column
               prop="computerCode"
               :label="$t('monitoring.computerCode')"
@@ -214,7 +221,7 @@
           <template #header>
             <span>{{ $t("monitoring.locations") }}</span>
           </template>
-          <el-table :data="monitorInfo.locations" stripe style="width: 100%">
+          <el-table :data="visibleLocations" stripe style="width: 100%">
             <el-table-column
               prop="locationName"
               :label="$t('monitoring.location')"
@@ -268,13 +275,15 @@
         </el-card>
 
         <OnlineVotingMonitorPanel
-          :info="onlineVotingPanelInfo!"
+          v-if="showOnlinePanel && onlineVotingPanelInfo"
+          :info="onlineVotingPanelInfo"
           :close-countdown="closeCountdown"
           :close-line="closeSummary.closeLine"
           :close-remaining-clock="closeRemainingClock"
           :can-manage="canAcceptOnlineBallots"
           :accepting="accepting"
           :updating-window="updatingWindow"
+          :allow-window-open="showOnlineVotingFeatures"
           @accept-all="confirmAcceptAll"
           @schedule-close="scheduleCloseInMinutes(5)"
           @close-now="closeOnlineNow"
@@ -306,6 +315,7 @@
 
 <script setup lang="ts">
 import OnlineVotingMonitorPanel from "@/components/results/OnlineVotingMonitorPanel.vue";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { useApiErrorHandler } from "@/composables/useApiErrorHandler";
 import { useNotifications } from "@/composables/useNotifications";
 import { isFullTeller } from "@/domain/guestTellerAccess";
@@ -322,6 +332,7 @@ import {
   getOnlineVotingCloseCountdown,
   scheduleOnlineCloseAt,
 } from "@/utils/onlineVotingCloseCountdown";
+import { isEmptyOnlineMonitorRow } from "@/utils/monitorOnlineRows";
 import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
 import { buildOnlineWindowSummary } from "@/utils/onlineVotingWindowSummary";
 import {
@@ -342,6 +353,29 @@ import type { MonitorInfoDto } from "../../types";
 const route = useRoute();
 const resultStore = useResultStore();
 const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
+const showOnlineVotingFeatures = computed(
+  () => !onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
+const hasOnlineTellerData = computed(() => {
+  const info = monitorInfo.value;
+  if (!info) {
+    return false;
+  }
+  if ((info.onlineVotingInfo?.pendingOnlineBallots ?? 0) > 0) {
+    return true;
+  }
+  if ((info.onlineVotingInfo?.totalOnlineBallots ?? 0) > 0) {
+    return true;
+  }
+  return (info.ballotsByMethod?.online ?? 0) > 0;
+});
+const hideTellerOnline = computed(() =>
+  onlineVotingGate.hidesTellerOnline(
+    electionStore.currentElection,
+    hasOnlineTellerData.value,
+  ),
+);
 const { handleApiError } = useApiErrorHandler();
 const { showSuccessMessage, showErrorMessage } = useNotifications();
 const { t, locale } = useI18n();
@@ -423,6 +457,45 @@ const onlineVotingOn = computed(() => {
   return monitorInfo.value?.onlineVotingInfo.onlineVotingEnabled === true;
 });
 
+const pendingOnlineBallots = computed(
+  () => monitorInfo.value?.onlineVotingInfo.pendingOnlineBallots ?? 0,
+);
+const showOnlineMethodCount = computed(
+  () =>
+    !hideTellerOnline.value ||
+    (monitorInfo.value?.ballotsByMethod?.online ?? 0) > 0,
+);
+const showOnlinePanel = computed(
+  () =>
+    !hideTellerOnline.value ||
+    pendingOnlineBallots.value > 0 ||
+    onlineVotingOn.value,
+);
+const visibleComputers = computed(() =>
+  (monitorInfo.value?.computers ?? []).filter(
+    (row) =>
+      !isEmptyOnlineMonitorRow({
+        hideOnline: hideTellerOnline.value,
+        name: row.locationName,
+        computerCode: row.computerCode,
+        ballotCount: row.ballotCount,
+        onlineLabel: t("locations.typeOnline"),
+      }),
+  ),
+);
+const visibleLocations = computed(() =>
+  (monitorInfo.value?.locations ?? []).filter(
+    (row) =>
+      !isEmptyOnlineMonitorRow({
+        hideOnline: hideTellerOnline.value,
+        name: row.locationName,
+        ballotCount: row.ballotCount,
+        voteCount: row.voteCount,
+        onlineLabel: t("locations.typeOnline"),
+      }),
+  ),
+);
+
 const onlineVotingPanelInfo = computed(() => {
   const info = monitorInfo.value?.onlineVotingInfo;
   if (!info) {
@@ -459,6 +532,7 @@ const closeRemainingClock = computed(() =>
 );
 
 onMounted(() => {
+  void onlineVotingGate.ensureLoaded();
   // The monitor GET must not wait on the election fetch. That wait left
   // loading false, so a slow or stuck fetch showed "No monitor data" until
   // Refresh, which calls the API on its own. A failed first GET is retried.

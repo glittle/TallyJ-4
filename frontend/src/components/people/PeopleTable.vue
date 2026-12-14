@@ -24,12 +24,16 @@ import {
 
 const { t } = useI18n();
 
-const props = defineProps<{
-  people: PersonListDto[];
-  loading: boolean;
-  tableHeight: number;
-  selectedGuids: string[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    people: PersonListDto[];
+    loading: boolean;
+    tableHeight: number;
+    selectedGuids: string[];
+    showOnlineVoting?: boolean;
+  }>(),
+  { showOnlineVoting: true },
+);
 
 const emit = defineEmits<{
   edit: [person: PersonListDto];
@@ -180,58 +184,65 @@ const columns = computed<Column<any>[]>(() => [
     title: t("people.phone"),
     width: 130,
   },
-  {
-    key: "sms",
-    title: t("people.phoneOnlineVoter.smsColumn"),
-    width: 140,
-    cellRenderer: ({ rowData }: { rowData: PersonListDto }) => {
-      const hint = phoneSmsListHint(rowData.phoneOnlineVoter);
-      if (hint === "none") {
-        return h("span", {}, "");
-      }
-      return h(
-        ElTag,
+  ...(props.showOnlineVoting === false
+    ? []
+    : [
         {
-          size: "small",
-          type: phoneSmsListTagType(hint),
-          class: `people-table__sms people-table__sms--${hint}`,
+          key: "sms",
+          title: t("people.phoneOnlineVoter.smsColumn"),
+          width: 140,
+          cellRenderer: ({ rowData }: { rowData: PersonListDto }) => {
+            const hint = phoneSmsListHint(rowData.phoneOnlineVoter);
+            if (hint === "none") {
+              return h("span", {}, "");
+            }
+            return h(
+              ElTag,
+              {
+                size: "small",
+                type: phoneSmsListTagType(hint),
+                class: `people-table__sms people-table__sms--${hint}`,
+              },
+              { default: () => phoneSmsListLabel(rowData.phoneOnlineVoter, t) },
+            );
+          },
         },
-        { default: () => phoneSmsListLabel(rowData.phoneOnlineVoter, t) },
-      );
-    },
-  },
-  {
-    key: "whatsApp",
-    title: t("people.phoneOnlineVoter.whatsAppColumn"),
-    width: 140,
-    cellRenderer: ({ rowData }: { rowData: PersonListDto }) => {
-      const hint = phoneWhatsAppListHint(rowData.phoneOnlineVoter);
-      if (hint === "none") {
-        return h("span", {}, "");
-      }
-      return h(
-        ElTag,
         {
-          size: "small",
-          type: phoneWhatsAppListTagType(hint),
-          class: `people-table__whatsapp people-table__whatsapp--${hint}`,
+          key: "whatsApp",
+          title: t("people.phoneOnlineVoter.whatsAppColumn"),
+          width: 140,
+          cellRenderer: ({ rowData }: { rowData: PersonListDto }) => {
+            const hint = phoneWhatsAppListHint(rowData.phoneOnlineVoter);
+            if (hint === "none") {
+              return h("span", {}, "");
+            }
+            return h(
+              ElTag,
+              {
+                size: "small",
+                type: phoneWhatsAppListTagType(hint),
+                class: `people-table__whatsapp people-table__whatsapp--${hint}`,
+              },
+              {
+                default: () =>
+                  phoneWhatsAppListLabel(rowData.phoneOnlineVoter, t),
+              },
+            );
+          },
         },
-        { default: () => phoneWhatsAppListLabel(rowData.phoneOnlineVoter, t) },
-      );
-    },
-  },
-  {
-    key: "lastSend",
-    title: t("people.lastSendColumn"),
-    width: 180,
-    cellRenderer: ({ rowData }: { rowData: PersonListDto }) => {
-      return h(
-        "span",
-        { class: "people-table__last-send" },
-        lastSendLabel(rowData),
-      );
-    },
-  },
+        {
+          key: "lastSend",
+          title: t("people.lastSendColumn"),
+          width: 180,
+          cellRenderer: ({ rowData }: { rowData: PersonListDto }) => {
+            return h(
+              "span",
+              { class: "people-table__last-send" },
+              lastSendLabel(rowData),
+            );
+          },
+        },
+      ]),
   {
     key: "area",
     dataKey: "area",

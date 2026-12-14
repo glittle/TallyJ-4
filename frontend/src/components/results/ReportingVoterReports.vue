@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
+import { useElectionStore } from "@/stores/electionStore";
+import { computed, onMounted } from "vue";
 import type {
   AllCanReceiveReport,
   AllNonEligibleReport,
@@ -26,6 +28,17 @@ const props = defineProps<{
 
 const formatDate = formatReportDate;
 const formatDateTime = formatReportDateTime;
+const onlineVotingGate = useOnlineVotingGate();
+const electionStore = useElectionStore();
+onMounted(() => {
+  void onlineVotingGate.ensureLoaded();
+});
+const onlineHidden = computed(() =>
+  onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
+function showOnlineColumn(total: number | null | undefined): boolean {
+  return !onlineHidden.value || (total ?? 0) > 0;
+}
 
 const allCanReceiveData = computed(
   () => props.reportData as AllCanReceiveReport | null,
@@ -231,7 +244,9 @@ const selectedReportName = computed(() => props.selectedReportName);
           <th v-if="votersByAreaData.custom3Name">
             {{ votersByAreaData.custom3Name }}
           </th>
-          <th>{{ $t("reporting.online") }}</th>
+          <th v-if="showOnlineColumn(votersByAreaData.total.online)">
+            {{ $t("reporting.online") }}
+          </th>
           <th>{{ $t("reporting.kiosk") }}</th>
           <th v-if="votersByAreaData.showImported">
             {{ $t("reporting.imported") }}
@@ -257,7 +272,12 @@ const selectedReportName = computed(() => props.selectedReportName);
           <td v-if="votersByAreaData.custom3Name" class="num">
             {{ a.custom3 }}
           </td>
-          <td class="num">{{ a.online }}</td>
+          <td
+            v-if="showOnlineColumn(votersByAreaData.total.online)"
+            class="num"
+          >
+            {{ a.online }}
+          </td>
           <td class="num">{{ a.onlineKiosk }}</td>
           <td v-if="votersByAreaData.showImported" class="num">
             {{ a.imported }}
@@ -283,7 +303,12 @@ const selectedReportName = computed(() => props.selectedReportName);
           <td v-if="votersByAreaData.custom3Name" class="num">
             {{ votersByAreaData.total.custom3 }}
           </td>
-          <td class="num">{{ votersByAreaData.total.online }}</td>
+          <td
+            v-if="showOnlineColumn(votersByAreaData.total.online)"
+            class="num"
+          >
+            {{ votersByAreaData.total.online }}
+          </td>
           <td class="num">{{ votersByAreaData.total.onlineKiosk }}</td>
           <td v-if="votersByAreaData.showImported" class="num">
             {{ votersByAreaData.total.imported }}
@@ -321,7 +346,9 @@ const selectedReportName = computed(() => props.selectedReportName);
           <th v-if="votersByLocationData.custom3Name">
             {{ votersByLocationData.custom3Name }}
           </th>
-          <th>{{ $t("reporting.online") }}</th>
+          <th v-if="showOnlineColumn(votersByLocationData.total.online)">
+            {{ $t("reporting.online") }}
+          </th>
           <th>{{ $t("reporting.kiosk") }}</th>
           <th>{{ $t("reporting.imported") }}</th>
         </tr>
@@ -343,7 +370,12 @@ const selectedReportName = computed(() => props.selectedReportName);
           <td v-if="votersByLocationData.custom3Name" class="num">
             {{ l.custom3 }}
           </td>
-          <td class="num">{{ l.online }}</td>
+          <td
+            v-if="showOnlineColumn(votersByLocationData.total.online)"
+            class="num"
+          >
+            {{ l.online }}
+          </td>
           <td class="num">{{ l.onlineKiosk }}</td>
           <td class="num">{{ l.imported }}</td>
         </tr>
@@ -367,7 +399,12 @@ const selectedReportName = computed(() => props.selectedReportName);
           <td v-if="votersByLocationData.custom3Name" class="num">
             {{ votersByLocationData.total.custom3 }}
           </td>
-          <td class="num">{{ votersByLocationData.total.online }}</td>
+          <td
+            v-if="showOnlineColumn(votersByLocationData.total.online)"
+            class="num"
+          >
+            {{ votersByLocationData.total.online }}
+          </td>
           <td class="num">{{ votersByLocationData.total.onlineKiosk }}</td>
           <td class="num">{{ votersByLocationData.total.imported }}</td>
         </tr>

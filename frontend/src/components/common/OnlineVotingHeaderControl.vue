@@ -1,19 +1,30 @@
 <script setup lang="ts">
 import { useNotifications } from "@/composables/useNotifications";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 import { isFullTeller } from "@/domain/guestTellerAccess";
 import { useElectionStore } from "@/stores/electionStore";
 import { extractApiErrorMessage } from "@/utils/errorHandler";
+import { closeOnlineVotingNowAt } from "@/utils/onlineVotingCloseCountdown";
 import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
+import { electionSupportsKiosk } from "@/utils/votingMethodLabels";
 import { paidChannelMessageKey } from "@/utils/paidChannelMessage";
 import { buildOnlineWindowSummary } from "@/utils/onlineVotingWindowSummary";
 import { DateTime } from "luxon";
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 const { t, locale } = useI18n();
 const route = useRoute();
 const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
 const { showErrorMessage } = useNotifications();
 const saveResults = ref("");
 
@@ -33,13 +44,9 @@ const election = computed(() => {
   return current;
 });
 
-/** Header chip only when setup has enabled online voting for this election. */
-const showControl = computed(
-  () =>
-    isFullTeller() &&
-    Boolean(electionGuid.value) &&
-    Boolean(election.value?.useOnlineVoting),
-);
+onMounted(() => {
+  void onlineVotingGate.ensureLoaded();
+});
 
 const form = reactive<{
   onlineWhenOpen: Date | null;
@@ -54,6 +61,37 @@ const form = reactive<{
 /** Green when the saved election window is on; red otherwise. */
 const isWindowOpen = computed(() =>
   isOnlineVotingOn(election.value, nowTick.value.toMillis()),
+);
+
+/** Header chip when online voting is offered, or a window is still open and must be closable. */
+const onlineHidden = computed(() =>
+  onlineVotingGate.hidesOnlineVoting(election.value),
+);
+/**
+ * A restricted election that lists kiosk may open or extend the window.
+ * The host being off does not. Email, phone, and external sign-in stay closed.
+ */
+const kioskMaySetWindow = computed(
+  () =>
+    electionSupportsKiosk(election.value?.votingMethods) &&
+    onlineVotingGate.capabilitiesLoaded.value &&
+    onlineVotingGate.serverSupportsOnlineVoting.value,
+);
+const showControl = computed(
+  () =>
+    isFullTeller() &&
+    Boolean(electionGuid.value) &&
+    Boolean(election.value?.useOnlineVoting) &&
+    (!onlineHidden.value || isWindowOpen.value || kioskMaySetWindow.value),
+);
+/** Hidden elections can close an open window. A kiosk election can also open or extend one. */
+const closeOnly = computed(
+  () => onlineHidden.value && isWindowOpen.value && !kioskMaySetWindow.value,
+);
+const showCloseNow = computed(
+  () =>
+    isWindowOpen.value &&
+    (closeOnly.value || (onlineHidden.value && kioskMaySetWindow.value)),
 );
 
 /** Drawer summary uses the same rule, with the setup flag already on. */
@@ -174,6 +212,27 @@ function openDrawer() {
   drawerOpen.value = true;
 }
 
+async function closeWindowNow() {
+  const guid = electionGuid.value;
+  if (!guid || saving.value) {
+    return;
+  }
+  saving.value = true;
+  try {
+    await electionStore.updateOnlineVotingWindow(guid, {
+      onlineWhenOpen: election.value?.onlineWhenOpen
+        ? new Date(election.value.onlineWhenOpen).toISOString()
+        : null,
+      onlineWhenClose: closeOnlineVotingNowAt().toISOString(),
+      onlineCloseIsEstimate: false,
+    });
+  } catch (error: unknown) {
+    showErrorMessage(extractApiErrorMessage(error));
+  } finally {
+    saving.value = false;
+  }
+}
+
 async function saveDates() {
   saveResults.value = "";
 
@@ -223,8 +282,24 @@ async function saveDates() {
     <span class="header-status-label">
       {{ t("elections.onlineVoting") }}
     </span>
-    <el-button type="primary" size="small" @click="openDrawer">
+    <el-button
+      v-if="!closeOnly"
+      type="primary"
+      size="small"
+      data-testid="set-online-voting-window"
+      @click="openDrawer"
+    >
       {{ t("elections.setOnlineVotingWindow") }}
+    </el-button>
+    <el-button
+      v-if="showCloseNow"
+      type="primary"
+      size="small"
+      data-testid="close-online-voting-header"
+      :loading="saving"
+      @click="closeWindowNow"
+    >
+      {{ t("monitoring.onlineWindow.closeNow") }}
     </el-button>
 
     <el-drawer

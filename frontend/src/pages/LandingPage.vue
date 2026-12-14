@@ -13,12 +13,19 @@ import {
   WarnTriangleFilled,
 } from "@element-plus/icons-vue";
 import { ElIcon } from "element-plus";
-import { onMounted, onUnmounted } from "vue";
+import { computed, onMounted, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
 
 const { t } = useI18n();
 const router = useRouter();
+const { capabilitiesLoaded, serverSupportsOnlineVoting, ensureLoaded } =
+  useOnlineVotingGate();
+
+const voterLoginVisible = computed(
+  () => capabilitiesLoaded.value && serverSupportsOnlineVoting.value,
+);
 
 const options = [
   {
@@ -53,6 +60,10 @@ const options = [
     action: () => navigateToLogin("officer"),
   },
 ];
+
+const visibleOptions = computed(() =>
+  options.filter((opt) => opt.type !== "voter" || voterLoginVisible.value),
+);
 
 const options2 = [
   {
@@ -129,8 +140,7 @@ function handleKeydown(event: KeyboardEvent) {
     return;
   }
 
-  // find the options that matches the pressed key and navigate to the corresponding login page
-  const matched = options.find(
+  const matched = visibleOptions.value.find(
     (opt) =>
       t(opt.title)[0]?.toLocaleLowerCase() === event.key.toLocaleLowerCase(),
   );
@@ -140,6 +150,7 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  void ensureLoaded();
   globalThis.addEventListener("keydown", handleKeydown);
 });
 
@@ -168,7 +179,7 @@ onUnmounted(() => {
 
     <div class="options-grid">
       <el-card
-        v-for="opt in options"
+        v-for="opt in visibleOptions"
         :key="opt.type"
         class="option-card"
         shadow="hover"

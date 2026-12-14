@@ -3,7 +3,9 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import BallotManagementPage from "../BallotManagementPage.vue";
+import { primeOnlineVotingGateForTests } from "@/composables/useOnlineVotingGate";
 import { useBallotStore } from "@/stores/ballotStore";
+import { useElectionStore } from "@/stores/electionStore";
 import { useLocationStore } from "@/stores/locationStore";
 import { usePeopleStore } from "@/stores/peopleStore";
 import type { BallotSummaryDto } from "@/utils/ballotSummary";
@@ -186,10 +188,18 @@ describe("BallotManagementPage", () => {
             props: ["modelValue"],
             emits: ["update:modelValue"],
             template:
-              '<div class="el-select" @click="$emit(\'update:modelValue\', modelValue)">{{ modelValue }}</div>',
+              '<div class="el-select" @click="$emit(\'update:modelValue\', modelValue)">{{ modelValue }}<slot /></div>',
           },
-          ElOption: true,
-          ElOptionGroup: true,
+          ElOption: {
+            props: ["label", "value"],
+            template:
+              '<div class="el-option" :data-value="value">{{ label }}</div>',
+          },
+          ElOptionGroup: {
+            props: ["label"],
+            template:
+              '<div class="el-option-group" :data-label="label"><slot /></div>',
+          },
         },
       },
     });
@@ -282,6 +292,60 @@ describe("BallotManagementPage", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  function pickerLabels(wrapper: ReturnType<typeof mountPage>) {
+    return wrapper
+      .find(".location-select")
+      .findAll(".el-option")
+      .map((option) => option.text());
+  }
+
+  function viewFilterLabels(wrapper: ReturnType<typeof mountPage>) {
+    return wrapper
+      .find(".ballot-view-filter-select")
+      .findAll(".el-option")
+      .map((option) => option.text());
+  }
+
+  it("keeps Online in the view filter when a ballot was cast on a restricted election", async () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: true });
+    useElectionStore().currentElection = {
+      electionGuid: "test-election-guid",
+      useOnlineVoting: true,
+      onlineVotingSuspended: true,
+    } as never;
+    ballotStore.ballots = [
+      ...mockBallots,
+      {
+        ...mockBallots[0],
+        ballotGuid: "ballot-online",
+        ballotCode: "OL1",
+        locationGuid: "loc-online",
+        locationName: "Online",
+        computerCode: "OL",
+      },
+    ];
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(pickerLabels(wrapper)).not.toContain("Online");
+    expect(pickerLabels(wrapper)).toContain("Main Hall");
+    expect(viewFilterLabels(wrapper)).toContain("All at Online");
+  });
+
+  it("drops an empty Online location from the picker and the view filter", async () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    useElectionStore().currentElection = {
+      electionGuid: "test-election-guid",
+      useOnlineVoting: true,
+    } as never;
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(pickerLabels(wrapper)).not.toContain("Online");
+    expect(pickerLabels(wrapper)).toContain("Main Hall");
+    expect(viewFilterLabels(wrapper)).not.toContain("All at Online");
   });
 
   it("loads ballots and joins signalr on mount", async () => {

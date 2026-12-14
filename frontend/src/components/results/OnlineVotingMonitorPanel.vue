@@ -7,15 +7,20 @@ import { onlineBallotMonitorStatus } from "@/utils/onlineBallotMonitorStatus";
 import type { OnlineVotingCloseCountdown } from "@/utils/onlineVotingCloseCountdown";
 import { computed } from "vue";
 
-const props = defineProps<{
-  info: OnlineVotingInfoDto;
-  closeCountdown: OnlineVotingCloseCountdown;
-  closeLine: string | null;
-  closeRemainingClock: string;
-  canManage: boolean;
-  accepting: boolean;
-  updatingWindow: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    info: OnlineVotingInfoDto;
+    closeCountdown: OnlineVotingCloseCountdown;
+    closeLine: string | null;
+    closeRemainingClock: string;
+    canManage: boolean;
+    accepting: boolean;
+    updatingWindow: boolean;
+    /** False when online voting is hidden but a window or pending ballots remain. */
+    allowWindowOpen?: boolean;
+  }>(),
+  { allowWindowOpen: true },
+);
 
 const emit = defineEmits<{
   acceptAll: [];
@@ -153,9 +158,12 @@ function acceptAllWho(run: AcceptAllOnlineBallotsRunDto) {
           }}
         </p>
       </div>
-      <div v-if="canManage" class="online-voting-monitor__window-actions">
+      <div
+        v-if="canManage && (allowWindowOpen || info.onlineVotingEnabled)"
+        class="online-voting-monitor__window-actions"
+      >
         <el-button
-          v-if="!closeCountdown.isWindowOpen"
+          v-if="allowWindowOpen && !closeCountdown.isWindowOpen"
           data-testid="open-online-voting-5-minutes"
           :loading="updatingWindow"
           @click="emit('openForMinutes')"
@@ -163,7 +171,7 @@ function acceptAllWho(run: AcceptAllOnlineBallotsRunDto) {
           {{ $t("monitoring.onlineWindow.openFor5Minutes") }}
         </el-button>
         <el-button
-          v-if="closeCountdown.isWindowOpen"
+          v-if="allowWindowOpen && closeCountdown.isWindowOpen"
           data-testid="schedule-close-online-5-minutes"
           :loading="updatingWindow"
           @click="emit('scheduleClose')"

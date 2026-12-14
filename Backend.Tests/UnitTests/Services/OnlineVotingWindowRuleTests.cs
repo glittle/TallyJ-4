@@ -311,7 +311,7 @@ public class OnlineVotingWindowRuleTests : ServiceTestBase
     }
 
     [Fact]
-    public async Task KioskCode_FlaggedElection_IsRejected()
+    public async Task KioskCode_FlaggedElection_StillSignsIn()
     {
         var electionId = await SeedElectionAsync("Kiosk", WindowShape.OpenOnly);
         await SeedKioskAsync(electionId, "AB12C");
@@ -324,12 +324,12 @@ public class OnlineVotingWindowRuleTests : ServiceTestBase
 
         var result = await VerifyKioskAsync("AB12C");
 
-        Assert.False(result.Success);
-        Assert.Equal(VoterVerifyError.VoterNotFound, result.Error);
+        Assert.True(result.Success);
+        Assert.NotNull(result.Response);
     }
 
     [Fact]
-    public async Task KioskCode_RejectedOwnerWithNoApprovedOwner_IsRejected()
+    public async Task KioskCode_RejectedOwnerWithNoApprovedOwner_StillSignsIn()
     {
         var electionId = await SeedElectionAsync("Kiosk", WindowShape.OpenOnly);
         await SeedKioskAsync(electionId, "AB12C");
@@ -350,8 +350,8 @@ public class OnlineVotingWindowRuleTests : ServiceTestBase
 
         var result = await VerifyKioskAsync("AB12C");
 
-        Assert.False(result.Success);
-        Assert.Equal(VoterVerifyError.VoterNotFound, result.Error);
+        Assert.True(result.Success);
+        Assert.NotNull(result.Response);
     }
 
     [Fact]

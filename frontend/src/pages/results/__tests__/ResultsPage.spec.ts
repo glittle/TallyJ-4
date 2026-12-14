@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { i18n } from "@/test/setup";
+import { i18n, pinia } from "@/test/setup";
 import type {
   CountReconciliationReportDto,
   TallyResultDto,
@@ -136,7 +136,7 @@ describe("ResultsPage blocked tally", () => {
 
   async function mountPage() {
     const wrapper = mount(ResultsPage, {
-      global: { plugins: [i18n], stubs },
+      global: { plugins: [i18n, pinia], stubs },
     });
     await flushPromises();
     return wrapper;

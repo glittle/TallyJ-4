@@ -7,11 +7,21 @@ import { useRoute } from "vue-router";
 import LocationForm from "../../components/locations/LocationForm.vue";
 import { useLocationStore } from "../../stores/locationStore";
 import type { LocationDto } from "../../types";
-import { isReservedLocationType } from "@/utils/ballotStartRequirements";
+import {
+  isOnlineLocationType,
+  isReservedLocationType,
+} from "@/utils/ballotStartRequirements";
+import { useOnlineVotingGate } from "@/composables/useOnlineVotingGate";
+import { useElectionStore } from "@/stores/electionStore";
 import { formatLocationLabel } from "@/utils/locationDisplay";
 
 const route = useRoute();
 const locationStore = useLocationStore();
+const electionStore = useElectionStore();
+const onlineVotingGate = useOnlineVotingGate();
+const hideOnlineLocations = computed(() =>
+  onlineVotingGate.hidesOnlineVoting(electionStore.currentElection),
+);
 const { showErrorMessage } = useNotifications();
 const { t } = useI18n();
 
@@ -20,7 +30,17 @@ const showLocationDrawer = ref(false);
 const drawerMode = ref<"add" | "edit">("edit");
 const editingLocation = ref<LocationDto | null>(null);
 const loading = computed(() => locationStore.loading);
-const sortedLocations = computed(() => locationStore.sortedLocations);
+const sortedLocations = computed(() => {
+  const locations = locationStore.sortedLocations;
+  if (!hideOnlineLocations.value) {
+    return locations;
+  }
+  return locations.filter(
+    (location) =>
+      !isOnlineLocationType(location.locationType) ||
+      (location.ballotsCollected ?? 0) > 0,
+  );
+});
 const pagination = computed(() => locationStore.pagination);
 
 const sort = ref({
@@ -41,6 +61,7 @@ const locationDrawerTitle = computed(() => {
 });
 
 onMounted(async () => {
+  void onlineVotingGate.ensureLoaded();
   await loadLocations();
 });
 

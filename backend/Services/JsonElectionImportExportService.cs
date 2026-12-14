@@ -20,6 +20,7 @@ public class JsonElectionImportExportService : ElectionImportExportBase
 {
     private readonly ISignalRNotificationService _signalRNotificationService;
     private readonly IVoterContactReviewer? _voterContactReviewer;
+    private readonly IOnlineVotingHost? _onlineVotingHost;
     private readonly int _minimumPasscodeLength;
     private Dictionary<Guid, int>? _importRowNumbers;
 
@@ -28,11 +29,13 @@ public class JsonElectionImportExportService : ElectionImportExportBase
         IElectionService electionService,
         ISignalRNotificationService signalRNotificationService,
         IOptions<TellerLoginProtectionOptions>? tellerLoginProtection = null,
-        IVoterContactReviewer? voterContactReviewer = null)
+        IVoterContactReviewer? voterContactReviewer = null,
+        IOnlineVotingHost? onlineVotingHost = null)
         : base(context, electionService)
     {
         _signalRNotificationService = signalRNotificationService;
         _voterContactReviewer = voterContactReviewer;
+        _onlineVotingHost = onlineVotingHost;
         _minimumPasscodeLength = tellerLoginProtection?.Value.ResolvedMinimumPasscodeLength
             ?? TellerLoginProtectionOptions.DefaultMinimumPasscodeLength;
     }
@@ -345,9 +348,26 @@ public class JsonElectionImportExportService : ElectionImportExportBase
                 RowVersion = new byte[8]
             };
 
+            var packageHadOnlineVoting = election.UseOnlineVoting;
             if (await OwnerAccountGate.BlocksOnlineVotingAsync(_context, userId))
             {
                 OwnerAccountGate.ClearOnlineVoting(election);
+            }
+
+            if (OnlineVotingImport.TurnOffWhenHostDoesNotOffer(
+                    election,
+                    _onlineVotingHost,
+                    packageHadOnlineVoting))
+            {
+                _context.SecurityAuditLogs.Add(new SecurityAuditLog
+                {
+                    ElectionGuid = election.ElectionGuid,
+                    Timestamp = DateTimeOffset.UtcNow,
+                    EventType = SecurityEventType.OperationalActivity,
+                    Severity = SecurityEventSeverity.Info,
+                    Details = OnlineVotingImport.HostDoesNotOfferNote
+                });
+                await ReportStatusAsync(userId, OnlineVotingImport.HostDoesNotOfferNote);
             }
 
             ElectionTellerAccessHelper.ApplyImportedGuestAccess(

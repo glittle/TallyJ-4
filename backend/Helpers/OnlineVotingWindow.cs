@@ -40,6 +40,55 @@ public static class OnlineVotingWindow
     }
 
     /// <summary>
+    /// True when this change turns online voting on, opens a window that was
+    /// closed, or keeps it open and moves the close later or the open earlier.
+    /// A close, and a save that leaves the window as it is, are false.
+    /// Null on an update means "not in this request" when the matching
+    /// provided flag is false, and "clear that time" when the flag is true.
+    /// </summary>
+    public static bool OpensOrExtends(
+        bool currentlyEnabled,
+        DateTimeOffset? currentOpen,
+        DateTimeOffset? currentClose,
+        bool requestedEnabled,
+        DateTimeOffset? requestedOpen,
+        DateTimeOffset? requestedClose,
+        bool openProvided,
+        bool closeProvided)
+    {
+        if (requestedEnabled && !currentlyEnabled)
+        {
+            return true;
+        }
+
+        if (!openProvided && !closeProvided)
+        {
+            return false;
+        }
+
+        var open = openProvided ? requestedOpen : currentOpen;
+        var close = closeProvided ? requestedClose : currentClose;
+        if (!IsCurrentlyOpen(requestedEnabled, open, close))
+        {
+            return false;
+        }
+
+        if (!IsCurrentlyOpen(currentlyEnabled, currentOpen, currentClose))
+        {
+            return true;
+        }
+
+        var closeLater = closeProvided && (
+            (requestedClose == null && currentClose != null)
+            || (requestedClose != null && (currentClose == null || requestedClose > currentClose)));
+        var openEarlier = openProvided
+            && requestedOpen != null
+            && currentOpen != null
+            && requestedOpen < currentOpen;
+        return closeLater || openEarlier;
+    }
+
+    /// <summary>
     /// Election ids from <paramref name="elections"/> that
     /// <see cref="IsCurrentlyOpen"/> accepts at <paramref name="now"/>.
     /// The predicate is applied after the rows are loaded so every caller

@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using Backend.DTOs.Reports;
+using Backend.Helpers;
 
 namespace Backend.Services;
 
@@ -10,6 +11,10 @@ public partial class ReportService
     {
         var election = await GetElectionAsync(electionGuid);
         var available = await GetAvailableReportsAsync(electionGuid);
+        var onlineHidden = _onlineVotingHost is { Supported: false }
+            || !election.UseOnlineVoting
+            || await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(_context, electionGuid);
+        var omitEmptyOnline = onlineHidden && !await HasOnlineVotingDataAsync(electionGuid);
 
         using var memory = new MemoryStream();
         using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
@@ -20,7 +25,13 @@ public partial class ReportService
                 var entry = zip.CreateEntry($"{item.Code}.csv", CompressionLevel.Fastest);
                 await using var stream = entry.Open();
                 await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-                ReportCsvFormatter.Write(writer, item.Code, item.Name, payload, FormatSectionLabel);
+                ReportCsvFormatter.Write(
+                    writer,
+                    item.Code,
+                    item.Name,
+                    payload,
+                    FormatSectionLabel,
+                    omitEmptyOnline);
             }
         }
 
@@ -80,7 +91,8 @@ internal static class ReportCsvFormatter
         string code,
         string title,
         object payload,
-        Func<string, string>? formatSection = null)
+        Func<string, string>? formatSection = null,
+        bool omitEmptyOnline = false)
     {
         string SectionText(string? section) =>
             formatSection == null ? section ?? "" : formatSection(section ?? "");
@@ -92,7 +104,7 @@ internal static class ReportCsvFormatter
         switch (payload)
         {
             case MainReportDto main:
-                WriteMain(writer, main, SectionText);
+                WriteMain(writer, main, SectionText, omitEmptyOnline);
                 break;
             case VotesByNumDto votesByNum:
                 WriteVotePeople(writer, votesByNum.ElectionName, votesByNum.People, SectionText);
@@ -184,10 +196,10 @@ internal static class ReportCsvFormatter
                 }
                 break;
             case VotersByAreaReportDto byArea:
-                WriteVotersByArea(writer, byArea);
+                WriteVotersByArea(writer, byArea, omitEmptyOnline);
                 break;
             case VotersByLocationReportDto byLocation:
-                WriteVotersByLocation(writer, byLocation);
+                WriteVotersByLocation(writer, byLocation, omitEmptyOnline);
                 break;
             case VotersByLocationAreaReportDto byLocArea:
                 WriteRow(writer, "Election", byLocArea.ElectionName);
@@ -233,7 +245,11 @@ internal static class ReportCsvFormatter
         }
     }
 
-    private static void WriteMain(TextWriter writer, MainReportDto main, Func<string, string> sectionText)
+    private static void WriteMain(
+        TextWriter writer,
+        MainReportDto main,
+        Func<string, string> sectionText,
+        bool omitEmptyOnline)
     {
         WriteRow(writer, "Election", main.ElectionName);
         WriteRow(writer, "Convenor", main.Convenor ?? "");
@@ -244,7 +260,11 @@ internal static class ReportCsvFormatter
         WriteRow(writer, "Mailed in", main.MailedInBallots.ToString());
         WriteRow(writer, "Dropped off", main.DroppedOffBallots.ToString());
         WriteRow(writer, "Called in", main.CalledInBallots.ToString());
-        WriteRow(writer, "Online", main.OnlineBallots.ToString());
+        if (!(omitEmptyOnline && main.OnlineBallots == 0))
+        {
+            WriteRow(writer, "Online", main.OnlineBallots.ToString());
+        }
+
         WriteRow(writer, "Imported", main.ImportedBallots.ToString());
         writer.WriteLine();
         if (main.HasTies)
@@ -294,7 +314,10 @@ internal static class ReportCsvFormatter
         }
     }
 
-    private static void WriteVotersByArea(TextWriter writer, VotersByAreaReportDto report)
+    private static void WriteVotersByArea(
+        TextWriter writer,
+        VotersByAreaReportDto report,
+        bool omitEmptyOnline)
     {
         WriteRow(writer, "Election", report.ElectionName);
         var headers = new List<string>
@@ -302,7 +325,12 @@ internal static class ReportCsvFormatter
             "Area", "18+", "18-21", "Voted", "In Person", "Mailed In", "Dropped Off", "Called In"
         };
         AppendNamedCustomHeaders(headers, report.Custom1Name, report.Custom2Name, report.Custom3Name);
-        headers.Add("Online");
+        var includeOnline = !(omitEmptyOnline && report.Total.Online == 0);
+        if (includeOnline)
+        {
+            headers.Add("Online");
+        }
+
         headers.Add("Kiosk");
         if (report.ShowImported)
         {
@@ -325,7 +353,11 @@ internal static class ReportCsvFormatter
             };
             AppendNamedCustomCells(cells, report.Custom1Name, row.Custom1, report.Custom2Name, row.Custom2,
                 report.Custom3Name, row.Custom3);
-            cells.Add(row.Online.ToString());
+            if (includeOnline)
+            {
+                cells.Add(row.Online.ToString());
+            }
+
             cells.Add(row.OnlineKiosk.ToString());
             if (report.ShowImported)
             {
@@ -336,7 +368,10 @@ internal static class ReportCsvFormatter
         }
     }
 
-    private static void WriteVotersByLocation(TextWriter writer, VotersByLocationReportDto report)
+    private static void WriteVotersByLocation(
+        TextWriter writer,
+        VotersByLocationReportDto report,
+        bool omitEmptyOnline)
     {
         WriteRow(writer, "Election", report.ElectionName);
         var headers = new List<string>
@@ -344,7 +379,13 @@ internal static class ReportCsvFormatter
             "Location", "Voters", "In Person", "Mailed In", "Dropped Off", "Called In"
         };
         AppendNamedCustomHeaders(headers, report.Custom1Name, report.Custom2Name, report.Custom3Name);
-        headers.AddRange(["Online", "Kiosk", "Imported"]);
+        var includeOnline = !(omitEmptyOnline && report.Total.Online == 0);
+        if (includeOnline)
+        {
+            headers.Add("Online");
+        }
+
+        headers.AddRange(["Kiosk", "Imported"]);
 
         WriteRow(writer, headers.ToArray());
         foreach (var row in report.Locations.Concat([report.Total]))
@@ -360,7 +401,11 @@ internal static class ReportCsvFormatter
             };
             AppendNamedCustomCells(cells, report.Custom1Name, row.Custom1, report.Custom2Name, row.Custom2,
                 report.Custom3Name, row.Custom3);
-            cells.Add(row.Online.ToString());
+            if (includeOnline)
+            {
+                cells.Add(row.Online.ToString());
+            }
+
             cells.Add(row.OnlineKiosk.ToString());
             cells.Add(row.Imported.ToString());
             WriteRow(writer, cells.ToArray());

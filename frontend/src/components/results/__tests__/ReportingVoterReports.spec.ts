@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { i18n } from "@/test/setup";
+import { primeOnlineVotingGateForTests } from "@/composables/useOnlineVotingGate";
+import { i18n, pinia } from "@/test/setup";
 import ReportingVoterReports from "../ReportingVoterReports.vue";
 import type { VotersByAreaReport } from "@/types";
 
@@ -53,7 +54,7 @@ describe("ReportingVoterReports VotersByArea", () => {
         selectedReportName: "Eligible and Voted by Area",
         reportData: report,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [i18n, pinia] },
     });
 
     const text = wrapper.text();
@@ -70,10 +71,47 @@ describe("ReportingVoterReports VotersByArea", () => {
         selectedReportName: "Eligible and Voted by Area",
         reportData: { ...report, showImported: false },
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [i18n, pinia] },
     });
 
     expect(wrapper.text()).not.toContain("Imported");
     expect(wrapper.text()).toContain("18+");
+  });
+
+  it("hides a zero online column when the host does not support online voting", () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    const wrapper = mount(ReportingVoterReports, {
+      props: {
+        selectedReport: "VotersByArea",
+        selectedReportName: "Eligible and Voted by Area",
+        reportData: report,
+      },
+      global: { plugins: [i18n, pinia] },
+    });
+
+    const headers = wrapper.findAll("th").map((header) => header.text());
+    expect(headers).not.toContain("Online");
+    expect(headers).toContain("Kiosk");
+  });
+
+  it("keeps the online column when the host is unsupported and the count is not zero", () => {
+    primeOnlineVotingGateForTests({ loaded: true, supported: false });
+    const withOnline = {
+      ...report,
+      areas: [{ ...report.areas[0]!, online: 2 }],
+      total: { ...report.total, online: 2 },
+    };
+    const wrapper = mount(ReportingVoterReports, {
+      props: {
+        selectedReport: "VotersByArea",
+        selectedReportName: "Eligible and Voted by Area",
+        reportData: withOnline,
+      },
+      global: { plugins: [i18n, pinia] },
+    });
+
+    const headers = wrapper.findAll("th").map((header) => header.text());
+    expect(headers).toContain("Online");
+    expect(headers).toContain("Kiosk");
   });
 });

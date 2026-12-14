@@ -313,5 +313,10 @@
     "t": "Turnout",
     "s": "source",
     "w": "2026-09-23T17:47:03Z"
+  },
+  "monitoring.ballotsByMethod.noteInPerson": {
+    "t": "People counted by the method recorded at Front Desk. Counts only.",
+    "s": "source",
+    "w": "2026-12-10T21:00:00Z"
   }
 }
