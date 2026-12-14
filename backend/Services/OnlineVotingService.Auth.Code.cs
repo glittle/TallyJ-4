@@ -385,10 +385,9 @@ public partial class OnlineVotingService
         var normalizedCode = NormalizeVoterCode(code);
         var now = DateTimeOffset.UtcNow;
 
-        // Same window as a login-code request, including the flagged and
-        // rejected-owner filter that request applies before it looks up a person.
+        // Same open window as other voter login. A restriction does not close
+        // kiosk: the teller is supervising the shared browser.
         var openElectionGuids = await OnlineVotingWindow.SelectOpenElectionIdsAsync(_context.Elections, now);
-        openElectionGuids = await ExceptFlaggedElectionsAsync(openElectionGuids);
 
         if (!openElectionGuids.Any())
         {

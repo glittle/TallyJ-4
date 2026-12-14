@@ -54,6 +54,24 @@ public class OnlineVotingSuspensionTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task TurningKioskOn_MayTurnOnlineVotingOn()
+    {
+        var election = Context.Elections.Single();
+        election.UseOnlineVoting = false;
+        await Context.SaveChangesAsync();
+
+        var updated = await CreateElectionService().UpdateElectionAsync(_electionId, new UpdateElectionDto
+        {
+            UseOnlineVoting = true,
+            VotingMethods = "PMDK"
+        });
+
+        Assert.NotNull(updated);
+        Assert.True(Context.Elections.Single().UseOnlineVoting);
+        Assert.Equal("PMDK", Context.Elections.Single().VotingMethods);
+    }
+
+    [Fact]
     public async Task OpeningTheWindow_IsRefused_ClosingIt_IsAllowed()
     {
         var service = CreateElectionService();
@@ -120,6 +138,90 @@ public class OnlineVotingSuspensionTests : ServiceTestBase
         });
         Assert.NotEqual(Guid.Empty, ballot.BallotGuid);
         Assert.Single(Context.Ballots);
+    }
+
+    [Fact]
+    public async Task Kiosk_MintsAndSignsIn_RegularSignIn_IsRefused()
+    {
+        var election = Context.Elections.Single();
+        election.VotingMethods = "K";
+        election.NumberToElect = 1;
+        election.OnlineSelectionProcess = "A";
+        var voterId = Guid.NewGuid();
+        var candidateId = Guid.NewGuid();
+        Context.People.AddRange(
+            new Person
+            {
+                ElectionGuid = _electionId,
+                PersonGuid = voterId,
+                FirstName = "Ada",
+                LastName = "Voter",
+                Email = "ada@example.com",
+                CanVote = true,
+                RowVersion = new byte[8]
+            },
+            new Person
+            {
+                ElectionGuid = _electionId,
+                PersonGuid = candidateId,
+                FirstName = "Bo",
+                LastName = "Lee",
+                CanReceiveVotes = true,
+                CanVote = true,
+                RowVersion = new byte[8]
+            });
+        Context.OnlineVoters.Add(new OnlineVoter
+        {
+            VoterId = "ada@example.com",
+            VoterIdType = "E",
+            VerifyCode = "123456",
+            VerifyCodeDate = DateTimeOffset.UtcNow,
+            VerifyAttempts = 0
+        });
+        await Context.SaveChangesAsync();
+
+        var people = new PeopleService(
+            Context,
+            Mock.Of<ILogger<PeopleService>>(),
+            Mock.Of<ISignalRNotificationService>());
+        var code = await people.GenerateKioskCodeAsync(voterId);
+        Assert.False(string.IsNullOrWhiteSpace(code));
+
+        var voting = CreateVotingService();
+        var kiosk = await voting.VerifyCodeAsync(new VerifyCodeDto
+        {
+            VoterId = code,
+            VerifyCode = code
+        });
+        Assert.True(kiosk.Success);
+        Assert.NotNull(kiosk.Response);
+        Assert.Equal(KioskCodeLifetime.VoterIdType, kiosk.Response!.VoterIdType);
+
+        var email = await voting.VerifyCodeAsync(new VerifyCodeDto
+        {
+            VoterId = "ada@example.com",
+            VerifyCode = "123456"
+        });
+        Assert.False(email.Success);
+        Assert.Equal("voting.auth.noOpenElections", email.Error);
+
+        var submit = await voting.SubmitBallotAsync(new SubmitOnlineBallotDto
+        {
+            ElectionGuid = _electionId,
+            VoterId = kiosk.Response.VoterId,
+            IsDraft = false,
+            Votes = new List<OnlineVoteDto>
+            {
+                new()
+                {
+                    PersonGuid = candidateId,
+                    VoteName = "Lee, Bo",
+                    PositionOnBallot = 1
+                }
+            }
+        });
+        Assert.True(submit.Success);
+        Assert.Equal(OnlineBallotStatus.Submitted, Context.OnlineVotingInfos.Single().Status);
     }
 
     [Fact]

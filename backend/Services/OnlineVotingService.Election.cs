@@ -29,6 +29,22 @@ public partial class OnlineVotingService
     }
 
     /// <inheritdoc/>
+    public async Task<bool> ElectionAllowsKioskBallotAsync(Guid electionGuid)
+    {
+        if (!SignInCapabilities.Evaluate(_configuration, _hostEnvironment).OnlineVotingSupported)
+        {
+            return false;
+        }
+
+        var enabled = await _context.Elections
+            .AsNoTracking()
+            .Where(election => election.ElectionGuid == electionGuid)
+            .Select(election => (bool?)election.UseOnlineVoting)
+            .FirstOrDefaultAsync();
+        return enabled == true;
+    }
+
+    /// <inheritdoc/>
     public async Task<OnlineElectionInfoDto?> GetElectionInfoAsync(Guid electionGuid)
     {
         var election = await _context.Elections
@@ -117,7 +133,10 @@ public partial class OnlineVotingService
             var result = personElections.Select(x =>
             {
                 var hasOnlineVoting = x.Election.UseOnlineVoting;
-                var isOpen = !flaggedElections.Contains(x.Election.ElectionGuid)
+                var matchedByKiosk = parsedKiosk
+                    && x.Person.ElectionGuid == kioskElection
+                    && string.Equals(x.Person.KioskCode, kioskCode, StringComparison.OrdinalIgnoreCase);
+                var isOpen = (matchedByKiosk || !flaggedElections.Contains(x.Election.ElectionGuid))
                              && OnlineVotingWindow.IsCurrentlyOpen(
                                  hasOnlineVoting,
                                  x.Election.OnlineWhenOpen,

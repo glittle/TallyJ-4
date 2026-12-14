@@ -777,7 +777,7 @@ public class PeopleServiceTests : ServiceTestBase
     }
 
     [Fact]
-    public async Task GenerateKioskCodeAsync_FlaggedElection_Refuses()
+    public async Task GenerateKioskCodeAsync_FlaggedElection_StillMints()
     {
         var electionGuid = SeedElection(ElectionStage.GatheringBallots, votingMethods: "K");
         Context.ElectionSendControls.Add(new ElectionSendControl
@@ -788,11 +788,10 @@ public class PeopleServiceTests : ServiceTestBase
         await Context.SaveChangesAsync();
         var person = SeedPerson(electionGuid);
 
-        var ex = await Assert.ThrowsAsync<OnlineVotingSuspendedException>(
-            () => _service.GenerateKioskCodeAsync(person.PersonGuid));
+        var code = await _service.GenerateKioskCodeAsync(person.PersonGuid);
 
-        Assert.Equal(OnlineVotingSuspendedException.MessageKey, ex.Message);
-        Assert.True(string.IsNullOrWhiteSpace(Context.People.Single().KioskCode));
+        Assert.False(string.IsNullOrWhiteSpace(code));
+        Assert.Equal(code, Context.People.Single().KioskCode);
     }
 
     [Fact]

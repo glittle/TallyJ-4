@@ -103,9 +103,8 @@ const electionHasKiosk = computed(() =>
 );
 const kioskMintBlocked = computed(
   () =>
-    electionStore.currentElection?.onlineVotingSuspended === true ||
-    (onlineVotingGate.capabilitiesLoaded.value &&
-      !onlineVotingGate.serverSupportsOnlineVoting.value),
+    onlineVotingGate.capabilitiesLoaded.value &&
+    !onlineVotingGate.serverSupportsOnlineVoting.value,
 );
 
 const isEditMode = computed(() => props.isEdit === true);

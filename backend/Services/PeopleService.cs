@@ -564,22 +564,10 @@ public class PeopleService : IPeopleService
         }
 
         // A host with no voter login has DirectCode off, so a new code cannot be used.
+        // A restricted election still mints: kiosk is supervised and in person.
         if (_onlineVotingHost is { Supported: false })
         {
             throw new OnlineVotingUnavailableException();
-        }
-
-        var onlineBlockKey = await OwnerRestrictionQueries.OnlineVotingBlockKeyAsync(
-            _context,
-            person.ElectionGuid);
-        if (onlineBlockKey == OwnerRestrictedException.MessageKey)
-        {
-            throw new OwnerRestrictedException();
-        }
-
-        if (onlineBlockKey != null)
-        {
-            throw new OnlineVotingSuspendedException();
         }
 
         var code = KioskCodeLifetime.HasLiveCode(person.KioskCode)

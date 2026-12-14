@@ -8,7 +8,10 @@ import type { PersonDetailDto, PersonListDto } from "@/types/Person";
 const mockGetDetails = vi.fn();
 const mockGenerateKioskCode = vi.fn();
 const handleApiError = vi.fn();
-const currentElection = { votingMethods: "IP,OL,K" };
+const currentElection = {
+  votingMethods: "IP,OL,K",
+  onlineVotingSuspended: false,
+};
 
 vi.mock("@/services/peopleService", () => ({
   peopleService: {
@@ -76,6 +79,7 @@ function details(overrides: Partial<PersonDetailDto> = {}): PersonDetailDto {
 describe("PersonForm kiosk generate", () => {
   beforeEach(() => {
     currentElection.votingMethods = "IP,OL,K";
+    currentElection.onlineVotingSuspended = false;
     mockGetDetails.mockReset();
     mockGenerateKioskCode.mockReset();
     handleApiError.mockReset();
@@ -109,6 +113,22 @@ describe("PersonForm kiosk generate", () => {
 
     expect(mockGenerateKioskCode).toHaveBeenCalledWith(person.personGuid);
     expect(wrapper.find(".kiosk-code-field input").element).toBeTruthy();
+  });
+
+  it("still mints when the election is restricted", async () => {
+    currentElection.onlineVotingSuspended = true;
+    const wrapper = mount(PersonForm, {
+      props: {
+        electionGuid: "22222222-2222-2222-2222-222222222222",
+        person,
+        isEdit: true,
+      },
+      global: { plugins: [i18n, ElementPlus, pinia] },
+    });
+    await flushPromises();
+
+    const button = wrapper.get('[data-testid="generate-kiosk-code"]');
+    expect(button.attributes("disabled")).toBeUndefined();
   });
 
   it("hides kiosk controls when the election does not support kiosk", async () => {

@@ -1198,6 +1198,25 @@ public class ElectionService : IElectionService
             throw new OnlineVotingUnavailableException();
         }
 
+        // Turning kiosk on also turns UseOnlineVoting on. That save is allowed
+        // while the election is restricted. Changing the window times is not.
+        var openProvided = updateDto.OnlineWhenOpen != null;
+        var closeProvided = updateDto.OnlineWhenClose != null;
+        var timesChangeTheWindow = OnlineVotingWindow.OpensOrExtends(
+            election.UseOnlineVoting,
+            election.OnlineWhenOpen,
+            election.OnlineWhenClose,
+            election.UseOnlineVoting,
+            updateDto.OnlineWhenOpen,
+            updateDto.OnlineWhenClose,
+            openProvided,
+            closeProvided);
+        var votingMethods = updateDto.VotingMethods ?? election.VotingMethods;
+        if (!timesChangeTheWindow && VotingMethodCodes.ElectionSupportsKiosk(votingMethods))
+        {
+            return;
+        }
+
         await ThrowIfOnlineVotingBlockedAsync(election.ElectionGuid);
     }
 

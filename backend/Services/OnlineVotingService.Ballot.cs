@@ -61,10 +61,14 @@ public partial class OnlineVotingService
                 return (false, "voting.submit.electionNotFound");
             }
 
+            var kioskBallot = KioskCodeLifetime.TryParseVoterId(
+                    dto.VoterId, out var kioskElection, out _)
+                && kioskElection == election.ElectionGuid;
             if (!election.UseOnlineVoting
-                || await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(
-                    _context,
-                    election.ElectionGuid))
+                || (!kioskBallot
+                    && await OwnerRestrictionQueries.ElectionBlocksOnlineVotingAsync(
+                        _context,
+                        election.ElectionGuid)))
             {
                 await transaction.RollbackAsync();
                 return (false, "voting.submit.notOpen");

@@ -43,7 +43,10 @@ describe("ElectionFormTabs restricted online voting", () => {
     expect(model.useOnlineVoting).toBe(false);
 
     const kioskSwitch = wrapper.get('[data-testid="election-kiosk-toggle"]');
-    expect(kioskSwitch.classes()).toContain("is-disabled");
+    expect(kioskSwitch.classes()).not.toContain("is-disabled");
+    await kioskSwitch.trigger("click");
+    expect(model.votingMethods).toContain("K");
+    expect(model.useOnlineVoting).toBe(true);
   });
 
   it("hides the online voting tab when the host does not support it", () => {

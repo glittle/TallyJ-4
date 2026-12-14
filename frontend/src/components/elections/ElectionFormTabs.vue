@@ -132,13 +132,14 @@ function tabLabel(tab: string, label: string) {
 
 /**
  * Turning kiosk on also turns on online voting and, when the selection
- * process is empty, sets it to A (the list). Turning kiosk off does not
- * turn online voting off.
+ * process is empty, sets it to A (the list). A restriction does not block
+ * that. The host being off does. Turning kiosk off does not turn online
+ * voting off.
  */
 const kioskEnabled = computed({
   get: () => electionSupportsKiosk(model.value.votingMethods),
   set: (enabled: boolean) => {
-    if (enabled && (votingRestricted.value || !hostOffersOnlineVoting.value)) {
+    if (enabled && !hostOffersOnlineVoting.value) {
       return;
     }
     model.value.votingMethods = setElectionKioskEnabled(
@@ -146,7 +147,7 @@ const kioskEnabled = computed({
       enabled,
     );
     // Kiosk login uses the same voter sign-in as online voting.
-    if (enabled && hostOffersOnlineVoting.value && !votingRestricted.value) {
+    if (enabled && hostOffersOnlineVoting.value) {
       model.value.useOnlineVoting = true;
       if (!model.value.onlineSelectionProcess) {
         model.value.onlineSelectionProcess = "A";
@@ -360,9 +361,7 @@ const listModeBlocksOnlineSubmit = computed(() => {
         <el-switch
           v-model="kioskEnabled"
           data-testid="election-kiosk-toggle"
-          :disabled="
-            (votingRestricted || !hostOffersOnlineVoting) && !kioskEnabled
-          "
+          :disabled="!hostOffersOnlineVoting && !kioskEnabled"
         />
         <template #help>
           <span class="form-help">{{

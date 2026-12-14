@@ -35,6 +35,12 @@ public interface IOnlineVotingService
     Task<bool> ElectionOffersOnlineVotingAsync(Guid electionGuid);
 
     /// <summary>
+    /// True when this host offers a voter login and this election has online
+    /// voting on. A restriction does not close a kiosk session.
+    /// </summary>
+    Task<bool> ElectionAllowsKioskBallotAsync(Guid electionGuid);
+
+    /// <summary>
     /// Retrieves the list of people for an election.
     /// </summary>
     /// <param name="electionGuid">The unique identifier of the election.</param>
