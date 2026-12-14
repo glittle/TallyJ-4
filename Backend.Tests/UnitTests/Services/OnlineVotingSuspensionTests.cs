@@ -72,6 +72,60 @@ public class OnlineVotingSuspensionTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task KioskElection_MayOpenAndExtendTheWindow()
+    {
+        var election = Context.Elections.Single();
+        election.UseOnlineVoting = false;
+        election.VotingMethods = "P";
+        election.OnlineWhenOpen = null;
+        election.OnlineWhenClose = null;
+        await Context.SaveChangesAsync();
+
+        var opened = await CreateElectionService().UpdateElectionAsync(_electionId, new UpdateElectionDto
+        {
+            UseOnlineVoting = true,
+            VotingMethods = "PMDK",
+            OnlineWhenOpen = DateTimeOffset.UtcNow.AddMinutes(-5),
+            OnlineWhenClose = DateTimeOffset.UtcNow.AddDays(7)
+        });
+        Assert.NotNull(opened);
+        Assert.True(Context.Elections.Single().UseOnlineVoting);
+        Assert.Equal("PMDK", Context.Elections.Single().VotingMethods);
+
+        var extended = await CreateElectionService().UpdateOnlineVotingWindowAsync(
+            _electionId,
+            new UpdateOnlineVotingWindowDto
+            {
+                OnlineWhenOpen = DateTimeOffset.UtcNow.AddMinutes(-5),
+                OnlineWhenClose = DateTimeOffset.UtcNow.AddDays(14)
+            });
+        Assert.NotNull(extended);
+        Assert.True(extended.OnlineWhenClose > DateTimeOffset.UtcNow.AddDays(13));
+    }
+
+    [Fact]
+    public async Task OpeningTheWindowOnSetup_WithoutKiosk_IsRefused()
+    {
+        var election = Context.Elections.Single();
+        election.UseOnlineVoting = false;
+        election.VotingMethods = "P";
+        election.OnlineWhenOpen = null;
+        election.OnlineWhenClose = null;
+        await Context.SaveChangesAsync();
+
+        var service = CreateElectionService();
+        await Assert.ThrowsAsync<OnlineVotingSuspendedException>(() =>
+            service.UpdateElectionAsync(_electionId, new UpdateElectionDto
+            {
+                UseOnlineVoting = true,
+                VotingMethods = "P",
+                OnlineWhenOpen = DateTimeOffset.UtcNow.AddMinutes(-5),
+                OnlineWhenClose = DateTimeOffset.UtcNow.AddHours(1)
+            }));
+        Assert.False(Context.Elections.Single().UseOnlineVoting);
+    }
+
+    [Fact]
     public async Task OpeningTheWindow_IsRefused_ClosingIt_IsAllowed()
     {
         var service = CreateElectionService();

@@ -139,6 +139,31 @@ public class OnlineVotingHostGateTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task OpeningTheWindow_IsRefusedWhenTheHostIsOff_EvenIfKioskIsOn()
+    {
+        var electionGuid = Guid.NewGuid();
+        Context.Elections.Add(new Election
+        {
+            ElectionGuid = electionGuid,
+            Name = "Kiosk host off",
+            UseOnlineVoting = true,
+            VotingMethods = "PMDK",
+            RowVersion = new byte[8]
+        });
+        await Context.SaveChangesAsync();
+
+        var service = CreateService(supported: false);
+
+        await Assert.ThrowsAsync<OnlineVotingUnavailableException>(() =>
+            service.UpdateOnlineVotingWindowAsync(electionGuid, new UpdateOnlineVotingWindowDto
+            {
+                OnlineWhenOpen = DateTimeOffset.UtcNow.AddMinutes(-1),
+                OnlineWhenClose = DateTimeOffset.UtcNow.AddHours(1),
+                OnlineCloseIsEstimate = false
+            }));
+    }
+
+    [Fact]
     public async Task OpeningTheWindow_IsRefusedWhenTheElectionIsFrozen()
     {
         var electionGuid = Guid.NewGuid();

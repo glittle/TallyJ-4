@@ -805,7 +805,11 @@ public class ElectionService : IElectionService
                 throw new OnlineVotingDisabledException();
             }
 
-            await ThrowIfOnlineVotingBlockedAsync(electionGuid);
+            // A restricted kiosk election may open or extend. Other elections stay refused.
+            if (!VotingMethodCodes.ElectionSupportsKiosk(election.VotingMethods))
+            {
+                await ThrowIfOnlineVotingBlockedAsync(electionGuid);
+            }
         }
 
         election.OnlineWhenOpen = dto.OnlineWhenOpen;
@@ -1198,21 +1202,11 @@ public class ElectionService : IElectionService
             throw new OnlineVotingUnavailableException();
         }
 
-        // Turning kiosk on also turns UseOnlineVoting on. That save is allowed
-        // while the election is restricted. Changing the window times is not.
-        var openProvided = updateDto.OnlineWhenOpen != null;
-        var closeProvided = updateDto.OnlineWhenClose != null;
-        var timesChangeTheWindow = OnlineVotingWindow.OpensOrExtends(
-            election.UseOnlineVoting,
-            election.OnlineWhenOpen,
-            election.OnlineWhenClose,
-            election.UseOnlineVoting,
-            updateDto.OnlineWhenOpen,
-            updateDto.OnlineWhenClose,
-            openProvided,
-            closeProvided);
+        // Kiosk needs an open window, and it is supervised. A restricted
+        // election that lists kiosk may turn the switch on and may open or
+        // extend the window. Email, phone, and external sign-in stay refused.
         var votingMethods = updateDto.VotingMethods ?? election.VotingMethods;
-        if (!timesChangeTheWindow && VotingMethodCodes.ElectionSupportsKiosk(votingMethods))
+        if (VotingMethodCodes.ElectionSupportsKiosk(votingMethods))
         {
             return;
         }

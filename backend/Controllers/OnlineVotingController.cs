@@ -368,21 +368,32 @@ public class OnlineVotingController : ControllerBase
     }
 
     /// <summary>
-    /// A kiosk session (voter id type C) may load and submit on a restricted
-    /// election. Email, phone, and external sign-in still stop here.
+    /// A kiosk session may load and submit on the restricted election its
+    /// code was minted for. A code for another election does not. Email,
+    /// phone, and external sign-in still stop here.
     /// </summary>
-    private bool IsKioskVoterSession()
+    private bool IsKioskSessionForElection(Guid electionGuid)
     {
-        return string.Equals(
-            User.FindFirst("voterIdType")?.Value,
-            KioskCodeLifetime.VoterIdType,
-            StringComparison.OrdinalIgnoreCase);
+        if (!string.Equals(
+                User.FindFirst("voterIdType")?.Value,
+                KioskCodeLifetime.VoterIdType,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return KioskCodeLifetime.TryParseVoterId(
+                User.FindFirst("voterId")?.Value,
+                out var kioskElection,
+                out _)
+            && kioskElection == electionGuid;
     }
 
     /// <summary>
     /// Host refusal, or 404 when this election does not use online voting or
     /// a restriction has closed it. The body does not say which. A kiosk
-    /// session skips the restriction and still needs the host and the switch.
+    /// session for this election skips the restriction and still needs the
+    /// host and the switch.
     /// </summary>
     private async Task<ActionResult?> RefuseUnlessElectionOffersOnlineVoting(Guid electionGuid)
     {
@@ -392,7 +403,7 @@ public class OnlineVotingController : ControllerBase
             return offline;
         }
 
-        if (IsKioskVoterSession()
+        if (IsKioskSessionForElection(electionGuid)
             && await _onlineVotingService.ElectionAllowsKioskBallotAsync(electionGuid))
         {
             return null;

@@ -103,6 +103,26 @@ public class OnlineVotingBallotAuthTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task KioskSession_ForAnotherElection_Gets404_OnARestrictedElection()
+    {
+        var electionA = await SeedOpenElectionAsync();
+        await AddKioskVoterAsync(electionA, "AB12C");
+        await FlagElectionAsync(electionA);
+
+        var electionB = await SeedOpenElectionAsync();
+        await FlagElectionAsync(electionB);
+
+        var voterId = KioskCodeLifetime.ToVoterId(electionA, "AB12C");
+        using var voter = CreateVoterClient(voterId, KioskCodeLifetime.VoterIdType);
+
+        var other = await voter.GetAsync($"/api/online-voting/{electionB}/electionInfo");
+        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+
+        var own = await voter.GetAsync($"/api/online-voting/{electionA}/electionInfo");
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+    }
+
+    [Fact]
     public async Task EmailSession_ListedOnlyOnElectionX_CannotSubmitOrReadElectionY()
     {
         var email = $"onlyx_{Guid.NewGuid():N}@example.com";
@@ -318,6 +338,19 @@ public class OnlineVotingBallotAuthTests : IntegrationTestBase
             });
         }
 
+        await context.SaveChangesAsync();
+    }
+
+    private async Task FlagElectionAsync(Guid electionGuid)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MainDbContext>();
+        context.ElectionSendControls.Add(new ElectionSendControl
+        {
+            ElectionGuid = electionGuid,
+            Flagged = true,
+            FlaggedAt = DateTimeOffset.UtcNow
+        });
         await context.SaveChangesAsync();
     }
 

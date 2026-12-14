@@ -6,6 +6,7 @@ import { useElectionStore } from "@/stores/electionStore";
 import { extractApiErrorMessage } from "@/utils/errorHandler";
 import { closeOnlineVotingNowAt } from "@/utils/onlineVotingCloseCountdown";
 import { isOnlineVotingOn } from "@/utils/onlineVotingWindowOpen";
+import { electionSupportsKiosk } from "@/utils/votingMethodLabels";
 import { paidChannelMessageKey } from "@/utils/paidChannelMessage";
 import { buildOnlineWindowSummary } from "@/utils/onlineVotingWindowSummary";
 import { DateTime } from "luxon";
@@ -66,15 +67,32 @@ const isWindowOpen = computed(() =>
 const onlineHidden = computed(() =>
   onlineVotingGate.hidesOnlineVoting(election.value),
 );
+/**
+ * A restricted election that lists kiosk may open or extend the window.
+ * The host being off does not. Email, phone, and external sign-in stay closed.
+ */
+const kioskMaySetWindow = computed(
+  () =>
+    electionSupportsKiosk(election.value?.votingMethods) &&
+    onlineVotingGate.capabilitiesLoaded.value &&
+    onlineVotingGate.serverSupportsOnlineVoting.value,
+);
 const showControl = computed(
   () =>
     isFullTeller() &&
     Boolean(electionGuid.value) &&
     Boolean(election.value?.useOnlineVoting) &&
-    (!onlineHidden.value || isWindowOpen.value),
+    (!onlineHidden.value || isWindowOpen.value || kioskMaySetWindow.value),
 );
-/** Hidden elections can close an open window. They cannot open or extend one. */
-const closeOnly = computed(() => onlineHidden.value && isWindowOpen.value);
+/** Hidden elections can close an open window. A kiosk election can also open or extend one. */
+const closeOnly = computed(
+  () => onlineHidden.value && isWindowOpen.value && !kioskMaySetWindow.value,
+);
+const showCloseNow = computed(
+  () =>
+    isWindowOpen.value &&
+    (closeOnly.value || (onlineHidden.value && kioskMaySetWindow.value)),
+);
 
 /** Drawer summary uses the same rule, with the setup flag already on. */
 const isFormWindowOpen = computed(() =>
@@ -265,7 +283,16 @@ async function saveDates() {
       {{ t("elections.onlineVoting") }}
     </span>
     <el-button
-      v-if="closeOnly"
+      v-if="!closeOnly"
+      type="primary"
+      size="small"
+      data-testid="set-online-voting-window"
+      @click="openDrawer"
+    >
+      {{ t("elections.setOnlineVotingWindow") }}
+    </el-button>
+    <el-button
+      v-if="showCloseNow"
       type="primary"
       size="small"
       data-testid="close-online-voting-header"
@@ -273,9 +300,6 @@ async function saveDates() {
       @click="closeWindowNow"
     >
       {{ t("monitoring.onlineWindow.closeNow") }}
-    </el-button>
-    <el-button v-else type="primary" size="small" @click="openDrawer">
-      {{ t("elections.setOnlineVotingWindow") }}
     </el-button>
 
     <el-drawer
